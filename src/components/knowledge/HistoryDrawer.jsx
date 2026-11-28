@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, Drawer, Group, ScrollArea, Skeleton, Stack, Text, TextInput, ThemeIcon, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Alert, Button, Drawer, Group, Skeleton, Stack, Text, TextInput, ThemeIcon, UnstyledButton } from "@mantine/core";
 import { IconMessageCircle, IconMessagePlus, IconSearch, IconTrash, IconX } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { deleteConversation, listConversations } from "../../api/wizz.api";
@@ -82,11 +82,10 @@ const HistoryDrawer = ({ open, onClose, activeId, onOpenConversation, onNewChat,
             size="min(100vw, 400px)"
             title={<Text fw={600} className="history-drawer__title">Chats</Text>}
             padding="sm"
-            scrollAreaComponent={ScrollArea.Autosize}
             classNames={{ content: "history-drawer" }}
         >
             <Stack gap="xs">
-                <Button leftSection={<IconMessagePlus size={19} />} fullWidth onClick={onNewChat} className="history-drawer__new">
+                <Button leftSection={<IconMessagePlus size={19} />} variant="light" color="gold" fullWidth onClick={onNewChat} className="history-drawer__new">
                     New chat
                 </Button>
                 <TextInput
@@ -140,12 +139,12 @@ const HistoryDrawer = ({ open, onClose, activeId, onOpenConversation, onNewChat,
                             {list.map((item) => (
                                 <li key={item.id} className={`history-item${item.id === activeId ? " is-active" : ""}`}>
                                     <UnstyledButton className="history-item__open" onClick={() => onOpenConversation(item.id)} aria-current={item.id === activeId ? "page" : undefined}>
-                                        <Text size="sm" fw={item.id === activeId ? 600 : 500} lineClamp={2} className="history-item__title">
+                                        <span className="history-item__title">
                                             {item.title || "Untitled chat"}
-                                        </Text>
-                                        <Text size="xs" c="dimmed" className="history-item__time">
+                                        </span>
+                                        <span className="history-item__time">
                                             {relativeTime(item.updatedAt)}
-                                        </Text>
+                                        </span>
                                     </UnstyledButton>
                                     {confirmId === item.id ? (
                                         <Group gap={4} wrap="nowrap">
