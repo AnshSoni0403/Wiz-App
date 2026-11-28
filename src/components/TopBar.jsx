@@ -10,7 +10,7 @@ import UserMenu from "./UserMenu";
  * Right: the screen's own actions (children), the notification bell and the account menu.
  * `back` = path or true (history back). `leading` is kept for older callers.
  */
-const TopBar = ({ title = "Wizz", subtitle = null, back = null, leading = null, children = null, bell = true, account = true }) => {
+const TopBar = ({ title = "Wizz", subtitle = null, back = null, leading = null, children = null, bell = true, account = true, logoOnly = false }) => {
     const navigate = useNavigate();
     const backBtn = back ? (
         <ActionIcon onClick={() => (back === true ? navigate(-1) : navigate(back))} aria-label="Back" color="dark">
@@ -20,13 +20,11 @@ const TopBar = ({ title = "Wizz", subtitle = null, back = null, leading = null, 
         leading
     );
     return (
-        <Group component="header" wrap="nowrap" gap="xs" className="topbar">
-            {backBtn || <img src={markUrl} alt="" className="topbar__mark" width="26" height="26" />}
+        <Group component="header" wrap="nowrap" gap="xs" className={`topbar${logoOnly ? " topbar--logo-only" : ""}`} aria-label={logoOnly ? title : undefined}>
+            {backBtn || <img src={markUrl} alt={logoOnly ? title : ""} className="topbar__mark" width="26" height="26" />}
             <div className="topbar__titles">
-                <Text component="h1" className="topbar__title" truncate>
-                    {title}
-                </Text>
-                {subtitle ? (
+                {!logoOnly ? <Text component="h1" className="topbar__title" truncate>{title}</Text> : null}
+                {!logoOnly && subtitle ? (
                     <Text className="topbar__subtitle" truncate>
                         {subtitle}
                     </Text>

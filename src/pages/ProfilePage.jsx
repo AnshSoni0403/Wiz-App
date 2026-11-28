@@ -4,6 +4,8 @@ import Icon from "../components/Icon";
 import SettingsRow from "../components/profile/SettingsRow";
 import TelegramLinkCard from "../components/profile/TelegramLinkCard";
 import PushNotificationsCard from "../components/profile/PushNotificationsCard";
+import BranchPicker from "../components/knowledge/BranchPicker";
+import useBranchPreference from "../hooks/useBranchPreference";
 import { useAuth } from "../context/AuthContext";
 import { useInstallPrompt } from "../pwa/installPrompt";
 import { AUDIENCE_LABELS, ROLE_LABELS, branchName, initials } from "../utils/format";
@@ -28,6 +30,7 @@ const ProfilePage = () => {
     const { canInstall, promptInstall, standalone, ios } = useInstallPrompt();
     const member = wizz?.member || {};
     const branches = wizz?.branches || [];
+    const [answerBranch, setAnswerBranch] = useBranchPreference(wizz);
     const name = member.name || user?.employeeName || "Wizz member";
     const email = member.email || user?.emailOffice || "";
     const memberBranches = member.branches?.length ? member.branches : branches.map((b) => b.code);
@@ -39,7 +42,7 @@ const ProfilePage = () => {
             <div className="page__body">
                 <Paper withBorder radius="lg" p="md" className="profile-hero">
                     <Group gap="md" wrap="nowrap">
-                        <Avatar size={56} radius="xl" color="gold" variant="filled" aria-hidden="true">
+                        <Avatar size={56} radius="xl" color="gold" variant="outline" aria-hidden="true">
                             {initials(name)}
                         </Avatar>
                         <Stack gap={2} style={{ minWidth: 0 }}>
@@ -52,9 +55,9 @@ const ProfilePage = () => {
                                 </Text>
                             ) : null}
                             <Group gap={6} mt={4}>
-                                <Badge color="gold">{ROLE_LABELS[member.role] || member.role || "Member"}</Badge>
+                                <Badge color="gold" variant="outline">{ROLE_LABELS[member.role] || member.role || "Member"}</Badge>
                                 {wizz?.isOwner ? <Badge color="gold" variant="outline">Full access</Badge> : null}
-                                {taskRole && taskRole !== "Staff" ? <Badge color="blue">{taskRole}</Badge> : null}
+                                {taskRole && taskRole !== "Staff" ? <Badge color="gold" variant="outline">{taskRole}</Badge> : null}
                             </Group>
                         </Stack>
                     </Group>
@@ -67,7 +70,7 @@ const ProfilePage = () => {
                         description={
                             <Group gap={6} mt={4}>
                                 {memberBranches.map((code) => (
-                                    <Badge key={code} color="gray" variant={code === member.homeBranch ? "filled" : "light"}>
+                                    <Badge key={code} color="gray" variant="outline">
                                         {branchName(code, branches)}
                                         {code === member.homeBranch ? " · Home" : ""}
                                     </Badge>
@@ -75,6 +78,14 @@ const ProfilePage = () => {
                             </Group>
                         }
                     />
+                    {branches.length > 1 ? (
+                        <SettingsRow
+                            icon="home"
+                            label="Answer for branch"
+                            description="Choose which branch Wizz uses for your questions."
+                            right={<BranchPicker branches={branches} value={answerBranch} onChange={setAnswerBranch} />}
+                        />
+                    ) : null}
                     {member.maxAudience ? (
                         <SettingsRow icon="eye" label="Knowledge access" description={`Wizz answers from ${AUDIENCE_LABELS[member.maxAudience] || member.maxAudience}.`} />
                     ) : null}

@@ -3,10 +3,9 @@ import { IconAlertTriangle, IconArrowDown, IconHistory, IconInfoCircle, IconMess
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import TopBar from "../../components/TopBar";
-import BranchPicker from "../../components/knowledge/BranchPicker";
 import Composer from "../../components/knowledge/Composer";
 import HistoryDrawer from "../../components/knowledge/HistoryDrawer";
-import StarterQuestions from "../../components/knowledge/StarterQuestions";
+import Welcome from "../../components/knowledge/Welcome";
 import { AssistantMessage, TypingIndicator, UserMessage } from "../../components/knowledge/Message";
 import ResearchStatus from "../../components/knowledge/ResearchStatus";
 import { useAuth } from "../../context/AuthContext";
@@ -15,7 +14,6 @@ import { getConversation, sendChat } from "../../api/wizz.api";
 import { AI_NOT_CONFIGURED_MESSAGE, friendlyMessage, isRetryable, toApiError } from "../../utils/errors";
 import { firstName, localId } from "../../utils/format";
 import { answeredResearch, isActiveRun, isAnswered, normaliseChatResearch } from "../../utils/research";
-import { canUseResearch, canUseTasks, taskRoleOf } from "../../agents/access";
 
 const BASE_PATH = "/knowledge";
 // After a research run finishes, the server posts the answer into the conversation. If it isn't
@@ -47,7 +45,7 @@ const KnowledgeChatPage = () => {
     const navigate = useNavigate();
     const { wizz, user, refreshWizz } = useAuth();
     const branches = wizz?.branches || [];
-    const [branch, setBranch, branchForApi] = useBranchPreference(wizz);
+    const [, , branchForApi] = useBranchPreference(wizz);
 
     const [messages, setMessages] = useState([]);
     const [sending, setSending] = useState(false);
@@ -70,7 +68,6 @@ const KnowledgeChatPage = () => {
     // Follow new messages only while the reader is at (or near) the bottom of the thread.
     const stickRef = useRef(true);
     const [showJump, setShowJump] = useState(false);
-    const [title, setTitle] = useState("");
 
     useEffect(() => {
         setAiOff(wizz?.aiConfigured === false);
@@ -106,7 +103,6 @@ const KnowledgeChatPage = () => {
             const conv = await getConversation(id, { signal });
             loadedIdRef.current = id;
             stickRef.current = true;
-            setTitle(conv?.title || "");
             setMessages((conv?.messages || []).map(fromServerMessage));
         } catch (err) {
             if (toApiError(err).kind !== "cancelled") setLoadError(err);
@@ -121,7 +117,6 @@ const KnowledgeChatPage = () => {
         cancelInFlight();
         if (!id) {
             loadedIdRef.current = null;
-            setTitle("");
             setMessages([]);
             setLoadError(null);
             setLoadingConversation(false);
@@ -285,7 +280,6 @@ const KnowledgeChatPage = () => {
         (text) => {
             if (sending || loadingConversation) return;
             stickRef.current = true;
-            if (!loadedIdRef.current) setTitle((t) => t || text.replace(/\s+/g, " ").slice(0, 80));
             const userMessage = { id: localId(), role: "user", text, at: new Date().toISOString(), status: "sending" };
             setMessages((list) => [...list, userMessage]);
             runChat(userMessage);
@@ -306,7 +300,6 @@ const KnowledgeChatPage = () => {
         setHistoryOpen(false);
         cancelInFlight();
         loadedIdRef.current = null;
-        setTitle("");
         setMessages([]);
         setLoadError(null);
         navigate(BASE_PATH);
@@ -326,7 +319,6 @@ const KnowledgeChatPage = () => {
             if (id === loadedIdRef.current) {
                 cancelInFlight();
                 loadedIdRef.current = null;
-                setTitle("");
                 setMessages([]);
                 navigate(BASE_PATH, { replace: true });
             }
@@ -351,13 +343,9 @@ const KnowledgeChatPage = () => {
         );
     };
 
-    const branchLabel = branches.find((b) => b.code === branch)?.name;
-    const subtitle = title || (branchLabel ? `Answers for ${branchLabel}` : "Products, research and tasks");
-
     return (
         <div className="page page--chat">
-            <TopBar title="Ask Wizz" subtitle={subtitle}>
-                <BranchPicker branches={branches} value={branch} onChange={setBranch} disabled={sending} />
+            <TopBar title="Ask Wizz" logoOnly>
                 <Tooltip label="Chats">
                     <ActionIcon onClick={() => setHistoryOpen(true)} aria-label="Conversation history" color="dark">
                         <IconHistory size={20} stroke={1.75} />
@@ -404,13 +392,7 @@ const KnowledgeChatPage = () => {
                     ) : null}
 
                     {empty ? (
-                        <StarterQuestions
-                            name={name}
-                            onPick={send}
-                            disabled={sending}
-                            research={canUseResearch(wizz)}
-                            tasks={canUseTasks(wizz) ? taskRoleOf(wizz) : null}
-                        />
+                        <Welcome name={name} />
                     ) : null}
 
                     {messages.map((m) =>

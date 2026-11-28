@@ -10,7 +10,7 @@ const SettingsRow = ({ icon, iconColor = "gold", label, description, right = nul
     const body = (
         <Group gap="sm" wrap="nowrap" className="settings-row__inner">
             {icon ? (
-                <ThemeIcon size={34} radius="md" variant="light" color={danger ? "red" : iconColor}>
+                <ThemeIcon size={34} radius="md" variant="outline" color={danger ? "red" : iconColor}>
                     {typeof icon === "string" ? <Icon name={icon} size={18} /> : icon}
                 </ThemeIcon>
             ) : null}

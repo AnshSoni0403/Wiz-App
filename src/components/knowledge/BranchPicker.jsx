@@ -4,7 +4,7 @@ import { IconCheck, IconChevronDown, IconMapPin } from "@tabler/icons-react";
 export const ALL_BRANCHES = "*";
 
 /**
- * Branch filter for questions (header menu). Only branches from /wizz/me; "All my branches" sends no
+ * Branch setting for questions in Profile & settings. Only branches from /wizz/me; "All my branches" sends no
  * branch. Hidden when the member has a single branch (nothing to choose).
  */
 const BranchPicker = ({ branches, value, onChange, disabled = false }) => {
@@ -16,8 +16,8 @@ const BranchPicker = ({ branches, value, onChange, disabled = false }) => {
         <Menu position="bottom-end" width={210}>
             <Menu.Target>
                 <Button
-                    variant="subtle"
-                    color="dark"
+                    variant="outline"
+                    color="gold"
                     size="compact-sm"
                     disabled={disabled}
                     leftSection={<IconMapPin size={15} stroke={1.75} />}

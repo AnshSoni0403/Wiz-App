@@ -603,9 +603,11 @@
 }
 
 .profile-hero {
-    background:
-        linear-gradient(135deg, rgba(var(--brand-rgb), 0.1), transparent 60%),
-        var(--surface);
+    background: var(--surface);
+}
+
+.topbar--logo-only .topbar__mark {
+    display: block;
 }
 
 /* Bottom sheets on phones: rounded top, safe-area padding. */
