@@ -79,18 +79,20 @@ const HistoryDrawer = ({ open, onClose, activeId, onOpenConversation, onNewChat,
             opened={open}
             onClose={onClose}
             position="left"
-            size={320}
-            title={<Text fw={600}>Chats</Text>}
+            size="min(100vw, 400px)"
+            title={<Text fw={600} className="history-drawer__title">Chats</Text>}
             padding="sm"
             scrollAreaComponent={ScrollArea.Autosize}
+            classNames={{ content: "history-drawer" }}
         >
             <Stack gap="xs">
-                <Button leftSection={<IconMessagePlus size={17} />} fullWidth onClick={onNewChat}>
+                <Button leftSection={<IconMessagePlus size={19} />} fullWidth onClick={onNewChat} className="history-drawer__new">
                     New chat
                 </Button>
                 <TextInput
                     placeholder="Search chats"
                     aria-label="Search chats"
+                    className="history-drawer__search"
                     leftSection={<IconSearch size={15} />}
                     value={query}
                     onChange={(e) => setQuery(e.currentTarget.value)}
@@ -130,7 +132,7 @@ const HistoryDrawer = ({ open, onClose, activeId, onOpenConversation, onNewChat,
                 ) : null}
 
                 {groups.map(([label, list]) => (
-                    <div key={label}>
+                    <div key={label} className="history-group-block">
                         <Text size="xs" c="dimmed" fw={600} tt="uppercase" mb={4} mt={4} className="history-group">
                             {label}
                         </Text>
@@ -138,10 +140,10 @@ const HistoryDrawer = ({ open, onClose, activeId, onOpenConversation, onNewChat,
                             {list.map((item) => (
                                 <li key={item.id} className={`history-item${item.id === activeId ? " is-active" : ""}`}>
                                     <UnstyledButton className="history-item__open" onClick={() => onOpenConversation(item.id)} aria-current={item.id === activeId ? "page" : undefined}>
-                                        <Text size="sm" fw={item.id === activeId ? 600 : 500} truncate>
+                                        <Text size="sm" fw={item.id === activeId ? 600 : 500} lineClamp={2} className="history-item__title">
                                             {item.title || "Untitled chat"}
                                         </Text>
-                                        <Text size="xs" c="dimmed">
+                                        <Text size="xs" c="dimmed" className="history-item__time">
                                             {relativeTime(item.updatedAt)}
                                         </Text>
                                     </UnstyledButton>

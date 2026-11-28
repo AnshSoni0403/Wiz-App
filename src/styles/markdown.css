@@ -159,3 +159,35 @@
 .markdown tr:last-child td {
     border-bottom: 0;
 }
+
+/* Chat reading size; other screens keep their compact Markdown layout. */
+.page--chat .markdown {
+    font-size: 16.5px;
+}
+
+.page--chat .markdown h1,
+.page--chat .markdown h2 {
+    font-size: 18.5px;
+}
+
+.page--chat .markdown h3 {
+    font-size: 17.5px;
+}
+
+.page--chat .markdown h4,
+.page--chat .markdown h5,
+.page--chat .markdown h6 {
+    font-size: 16.5px;
+}
+
+.page--chat .markdown pre {
+    font-size: 14.5px;
+}
+
+.page--chat .markdown table {
+    font-size: 15px;
+}
+
+.page--chat .markdown th {
+    font-size: 14px;
+}
