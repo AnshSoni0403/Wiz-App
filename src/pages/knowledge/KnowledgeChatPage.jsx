@@ -439,7 +439,15 @@ const KnowledgeChatPage = () => {
                     }}
                     busy={sending}
                     disabled={loadingConversation}
-                    voiceControl={<VoiceOrb ref={voiceRef} onSend={send} busy={sending} disabled={loadingConversation || aiOff} />}
+                    voiceControl={
+                        <VoiceOrb
+                            ref={voiceRef}
+                            onSend={send}
+                            onDraft={(text) => composerRef.current?.setVoiceDraft(text)}
+                            busy={sending}
+                            disabled={loadingConversation || aiOff}
+                        />
+                    }
                 />
             </div>
 

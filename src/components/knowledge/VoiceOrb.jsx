@@ -5,8 +5,12 @@ import config from "../../config";
 import "../../styles/voice.css";
 
 const THINKING_DELAY_MS = 2000;
+const RECOGNITION_START_TIMEOUT_MS = 8000;
+const RECOGNITION_STOP_TIMEOUT_MS = 2500;
 const labels = {
     idle: "Start voice conversation",
+    starting: "Cancel voice input",
+    finishing: "Cancel voice input",
     listening: "Finish speaking",
     thinking: "Stop voice playback",
     speaking: "Stop speaking",
@@ -24,7 +28,7 @@ const spokenText = (reply) => {
         .filter(Boolean).join(" ");
 };
 
-const VoiceOrb = forwardRef(({ onSend, disabled, busy }, ref) => {
+const VoiceOrb = forwardRef(({ onSend, onDraft, disabled, busy }, ref) => {
     const [phase, setPhase] = useState("idle");
     const [notice, setNotice] = useState("");
     const activeRef = useRef(null);
@@ -46,7 +50,7 @@ const VoiceOrb = forwardRef(({ onSend, disabled, busy }, ref) => {
             window.clearTimeout(session.timer);
             const recognition = session.recognition;
             if (recognition) {
-                recognition.onresult = recognition.onerror = recognition.onend = null;
+                recognition.onstart = recognition.onresult = recognition.onerror = recognition.onend = null;
                 recognition.abort();
             }
         }
@@ -107,7 +111,16 @@ const VoiceOrb = forwardRef(({ onSend, disabled, busy }, ref) => {
 
     const activate = () => {
         if (phase === "listening") {
-            activeRef.current?.recognition?.stop();
+            const session = activeRef.current;
+            if (!session?.recognition) return;
+            setPhase("finishing");
+            setNotice("Finishing transcription…");
+            session.timer = window.setTimeout(() => session.finish("Voice input didn’t finish. Try again."), RECOGNITION_STOP_TIMEOUT_MS);
+            try {
+                session.recognition.stop();
+            } catch {
+                session.finish();
+            }
             return;
         }
         if (phase !== "idle") {
@@ -120,41 +133,64 @@ const VoiceOrb = forwardRef(({ onSend, disabled, busy }, ref) => {
             return;
         }
         const recognition = new Recognition();
-        const session = { recognition, transcript: "", error: "" };
+        const session = { recognition, transcript: "", complete: false };
         activeRef.current = session;
-        recognition.lang = document.documentElement.lang || navigator.language;
+        recognition.lang = navigator.language || document.documentElement.lang || "en";
         recognition.interimResults = true;
+        recognition.onstart = () => {
+            if (activeRef.current !== session) return;
+            window.clearTimeout(session.timer);
+            setPhase("listening");
+            setNotice("Listening…");
+        };
         recognition.onresult = (event) => {
             if (activeRef.current !== session) return;
             const results = Array.from(event.results);
-            session.transcript = results.filter((result) => result.isFinal)
-                .map((result) => result[0].transcript).join(" ").trim();
-            setNotice(results.map((result) => result[0].transcript).join(" ").trim() || "Listening…");
+            const transcript = results.map((result) => result[0]?.transcript).filter(Boolean).join(" ").trim();
+            if (!transcript) return;
+            session.transcript = transcript;
+            session.complete = results.every((result) => result.isFinal);
+            setNotice(transcript);
         };
-        recognition.onerror = (event) => {
-            session.error = ["not-allowed", "service-not-allowed"].includes(event.error)
-                ? "Voice input is blocked. Check microphone permissions or type your message."
-                : event.error === "no-speech"
-                    ? "No speech heard. Tap the orb to try again."
-                    : "Voice input couldn’t connect. Try again or type your message.";
-        };
-        recognition.onend = () => {
+        session.finish = (error) => {
             if (activeRef.current !== session) return;
+            window.clearTimeout(session.timer);
+            recognition.onstart = recognition.onresult = recognition.onerror = recognition.onend = null;
             session.recognition = null;
-            if (session.transcript && !session.error) {
+            if (error) recognition.abort();
+            if (session.transcript && session.complete && !error) {
                 void submit(session, session.transcript);
+                return;
+            }
+            reset();
+            if (session.transcript) {
+                onDraft(session.transcript.slice(0, config.maxMessageLength));
+                setNotice("Check the captured text, then tap Send.");
             } else {
-                reset();
-                setNotice(session.error || "No speech heard. Tap the orb to try again.");
+                setNotice(error || "No speech heard. Tap the orb to try again.");
             }
         };
+        recognition.onend = () => session.finish();
+        recognition.onerror = (event) => {
+            if (["not-allowed", "service-not-allowed"].includes(event.error)) {
+                session.finish("Voice input is blocked. Check microphone permissions or use keyboard dictation.");
+            } else if (event.error === "no-speech") {
+                session.finish("No speech heard. Tap the orb to try again.");
+            } else if (event.error === "audio-capture") {
+                session.finish("No microphone was available. Check your audio input or use keyboard dictation.");
+            } else {
+                session.finish("Voice recognition couldn’t connect. Try again or use keyboard dictation.");
+            }
+        };
+        setPhase("starting");
+        setNotice("Opening microphone…");
+        session.timer = window.setTimeout(() => {
+            session.finish("Voice recognition didn’t start. Check microphone permissions or use keyboard dictation.");
+        }, RECOGNITION_START_TIMEOUT_MS);
         try {
             recognition.start();
-            setPhase("listening");
-            setNotice("Listening…");
         } catch {
-            reset();
-            setNotice("Voice input couldn’t start. Try again or type your message.");
+            session.finish("Voice input couldn’t start. Try again or use keyboard dictation.");
         }
     };
 

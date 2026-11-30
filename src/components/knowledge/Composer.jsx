@@ -17,6 +17,7 @@ const Composer = forwardRef(({ onSend, disabled = false, busy = false, voiceCont
     useImperativeHandle(ref, () => ({
         focus: () => areaRef.current?.focus(),
         setText: (value) => setText(value),
+        setVoiceDraft: (value) => setText((current) => [current.trimEnd(), value].filter(Boolean).join(" ").slice(0, max)),
     }));
 
     const submit = () => {
