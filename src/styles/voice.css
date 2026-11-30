@@ -1,25 +1,9 @@
+/* ---------- composer button ---------- */
+
 .voice-control {
     flex: none;
     display: flex;
     align-items: center;
-}
-
-.voice-control__status {
-    position: absolute;
-    inset: auto 12px calc(100% + 6px);
-    width: fit-content;
-    max-width: min(380px, calc(100% - 66px));
-    max-height: 5em;
-    overflow: auto;
-    margin: 0 auto;
-    padding: 6px 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: var(--shadow-sm);
-    font-size: 12px;
-    overflow-wrap: anywhere;
 }
 
 .voice-orb {
@@ -36,36 +20,307 @@
         0 2px 7px rgba(var(--brand-rgb), .3);
 }
 
-.voice-orb::before {
-    position: absolute;
-    z-index: -1;
-    inset: 3px;
-    border: 1px solid color-mix(in srgb, var(--brand-soft) 40%, transparent);
-    border-radius: inherit;
-    content: "";
-}
-
-.voice-orb[data-phase="listening"]::before,
-.voice-orb[data-phase="thinking"]::before,
-.voice-orb[data-phase="speaking"]::before {
-    animation: voice-orb-pulse 1.6s ease-out infinite;
-}
-
-.voice-orb[data-phase="thinking"]::before {
-    animation-duration: 2.3s;
-}
-
 .voice-orb:disabled {
     opacity: .45;
 }
 
-@keyframes voice-orb-pulse {
-    from { transform: scale(.85); opacity: 1; }
-    to { transform: scale(1.3); opacity: 0; }
+/* ---------- voice sheet (full screen) ---------- */
+
+.voice-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: calc(var(--safe-top) + 10px) 16px calc(var(--safe-bottom) + 18px);
+    background:
+        radial-gradient(120% 60% at 50% 0%, #fffdf8 0%, var(--canvas) 58%, #eee4d0 100%);
+    color: var(--text);
+    overflow: hidden;
+    animation: voice-sheet-in .28s ease-out both;
+}
+
+.voice-sheet__glow {
+    position: absolute;
+    left: -10%;
+    right: -10%;
+    bottom: -18%;
+    height: 56%;
+    pointer-events: none;
+    background:
+        radial-gradient(38% 60% at 22% 100%, rgba(var(--brand-rgb), .30), transparent 70%),
+        radial-gradient(42% 62% at 78% 100%, rgba(217, 178, 106, .34), transparent 70%),
+        radial-gradient(30% 50% at 50% 100%, rgba(255, 255, 255, .8), transparent 72%);
+    filter: blur(18px);
+    opacity: .55;
+    transition: opacity .6s ease;
+    animation: voice-glow-drift 9s ease-in-out infinite;
+}
+
+.voice-sheet[data-phase="listening"] .voice-sheet__glow {
+    opacity: .95;
+}
+
+.voice-sheet[data-phase="speaking"] .voice-sheet__glow {
+    opacity: .85;
+    animation-duration: 4s;
+}
+
+.voice-sheet[data-phase="thinking"] .voice-sheet__glow {
+    opacity: .7;
+    animation-duration: 14s;
+}
+
+.voice-sheet__top {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: var(--content-max);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+}
+
+.voice-sheet__brand {
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: var(--brand-hover);
+}
+
+.voice-sheet__close {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .7);
+    color: var(--text);
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+}
+
+.voice-sheet__close:hover {
+    background: #fff;
+}
+
+.voice-sheet__stage {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    width: 100%;
+    display: grid;
+    place-items: center;
+    min-height: 0;
+}
+
+/* The orb: a soft body with two rings. --level (0..1) is the mic loudness set per frame. */
+
+.voice-core {
+    position: relative;
+    width: min(248px, 62vw, 40vh);
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.voice-core:disabled {
+    cursor: default;
+}
+
+.voice-core__ring {
+    position: absolute;
+    inset: 4%;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.voice-core__ring--spin {
+    background: conic-gradient(from 0deg,
+        var(--brand-soft), #e2c27e, #ffffff, var(--brand-light), var(--brand-soft), #e2c27e, var(--brand-soft));
+    filter: blur(16px);
+    opacity: .55;
+    animation: voice-spin 16s linear infinite;
+}
+
+.voice-core__ring--level {
+    inset: 14%;
+    border: 2px solid rgba(var(--brand-rgb), .35);
+    background: radial-gradient(circle, rgba(217, 178, 106, .25), transparent 70%);
+    scale: calc(1 + var(--level, 0) * .55);
+    opacity: calc(.25 + var(--level, 0) * .75);
+    transition: scale 80ms linear, opacity 80ms linear;
+}
+
+.voice-core__body {
+    position: absolute;
+    inset: 26%;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle at 34% 28%, #ffffff 0%, var(--brand-light) 30%, var(--brand) 64%, var(--brand-hover) 100%);
+    box-shadow:
+        0 16px 44px rgba(var(--brand-rgb), .38),
+        inset 0 0 0 1px rgba(255, 255, 255, .35);
+    scale: calc(1 + var(--level, 0) * .3);
+    transition: scale 70ms linear;
+    animation: voice-breathe 4.2s ease-in-out infinite;
+}
+
+.voice-core__icon {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    color: var(--text-on-brand);
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .2));
+}
+
+/* Phase variations */
+
+.voice-sheet[data-phase="listening"] .voice-core__ring--spin {
+    animation-duration: 6s;
+    opacity: .9;
+}
+
+.voice-sheet[data-phase="listening"] .voice-core__body {
+    animation-duration: 2.4s;
+}
+
+.voice-sheet[data-phase="thinking"] .voice-core__ring--spin {
+    animation-duration: 2.2s;
+    opacity: .8;
+}
+
+.voice-sheet[data-phase="thinking"] .voice-core__ring--level {
+    animation: voice-ring-wait 1.8s ease-in-out infinite;
+    scale: 1;
+    opacity: .4;
+}
+
+.voice-sheet[data-phase="thinking"] .voice-core__body {
+    animation-duration: 1.6s;
+    scale: 1;
+}
+
+.voice-sheet[data-phase="speaking"] .voice-core__ring--spin {
+    animation-duration: 4s;
+    opacity: .85;
+}
+
+.voice-sheet[data-phase="speaking"] .voice-core__body {
+    animation: voice-speak .9s ease-in-out infinite;
+    scale: 1;
+}
+
+.voice-sheet[data-phase="speaking"] .voice-core__ring--level {
+    scale: 1.15;
+    opacity: .6;
+}
+
+.voice-sheet[data-phase="idle"] .voice-core__ring--spin {
+    opacity: .4;
+    animation-duration: 24s;
+}
+
+/* Text */
+
+.voice-sheet__text {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 560px;
+    display: grid;
+    gap: 10px;
+    justify-items: center;
+    text-align: center;
+    min-height: 0;
+}
+
+.voice-sheet__status {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--brand-hover);
+}
+
+.voice-sheet__caption {
+    margin: 0;
+    max-height: 26vh;
+    overflow: auto;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.voice-sheet__notice {
+    margin: 0;
+    max-width: 420px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.voice-sheet__hint {
+    position: relative;
+    z-index: 1;
+    margin: 14px 0 0;
+    min-height: 1.4em;
+    font-size: 13px;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+/* Keyframes */
+
+@keyframes voice-sheet-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes voice-spin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes voice-breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.04); }
+}
+
+@keyframes voice-speak {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+}
+
+@keyframes voice-ring-wait {
+    0%, 100% { transform: scale(.92); opacity: .25; }
+    50% { transform: scale(1.06); opacity: .5; }
+}
+
+@keyframes voice-glow-drift {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(4%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .voice-orb::before {
+    .voice-sheet,
+    .voice-sheet__glow,
+    .voice-core__ring--spin,
+    .voice-core__body,
+    .voice-sheet[data-phase] .voice-core__body,
+    .voice-sheet[data-phase] .voice-core__ring--level {
         animation: none !important;
+        transition: none !important;
     }
 }
