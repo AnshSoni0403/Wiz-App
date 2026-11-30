@@ -3,6 +3,7 @@ import { IconAlertTriangle, IconArrowDown, IconHistory, IconInfoCircle, IconMess
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import TopBar from "../../components/TopBar";
+import VoiceOrb from "../../components/knowledge/VoiceOrb";
 import Composer from "../../components/knowledge/Composer";
 import HistoryDrawer from "../../components/knowledge/HistoryDrawer";
 import Welcome from "../../components/knowledge/Welcome";
@@ -65,6 +66,7 @@ const KnowledgeChatPage = () => {
     const answerAbortRef = useRef(null);
     const scrollRef = useRef(null);
     const composerRef = useRef(null);
+    const voiceRef = useRef(null);
     // Follow new messages only while the reader is at (or near) the bottom of the thread.
     const stickRef = useRef(true);
     const [showJump, setShowJump] = useState(false);
@@ -80,6 +82,7 @@ const KnowledgeChatPage = () => {
     };
 
     const cancelInFlight = () => {
+        voiceRef.current?.reset();
         chatSeqRef.current += 1;
         chatAbortRef.current?.abort();
         chatAbortRef.current = null;
@@ -256,6 +259,7 @@ const KnowledgeChatPage = () => {
                     navigate(`${BASE_PATH}/${encodeURIComponent(newId)}`, { replace: true });
                     setHistoryKey((k) => k + 1);
                 }
+                return reply;
             } catch (err) {
                 if (seq !== chatSeqRef.current) return;
                 const e = toApiError(err);
@@ -278,11 +282,11 @@ const KnowledgeChatPage = () => {
 
     const send = useCallback(
         (text) => {
-            if (sending || loadingConversation) return;
+            if (chatAbortRef.current || sending || loadingConversation) return;
             stickRef.current = true;
             const userMessage = { id: localId(), role: "user", text, at: new Date().toISOString(), status: "sending" };
             setMessages((list) => [...list, userMessage]);
-            runChat(userMessage);
+            return runChat(userMessage);
         },
         [sending, loadingConversation, runChat]
     );
@@ -427,7 +431,16 @@ const KnowledgeChatPage = () => {
                         {AI_NOT_CONFIGURED_MESSAGE}
                     </Alert>
                 ) : null}
-                <Composer ref={composerRef} onSend={send} busy={sending} disabled={loadingConversation} />
+                <Composer
+                    ref={composerRef}
+                    onSend={(text) => {
+                        voiceRef.current?.reset();
+                        return send(text);
+                    }}
+                    busy={sending}
+                    disabled={loadingConversation}
+                    voiceControl={<VoiceOrb ref={voiceRef} onSend={send} busy={sending} disabled={loadingConversation || aiOff} />}
+                />
             </div>
 
             <HistoryDrawer

@@ -7,7 +7,7 @@ import config from "../../config";
  * Message composer: rounded input with a round send button. Enter sends, Shift+Enter adds a new line,
  * max 4000 characters (the count only appears near the limit).
  */
-const Composer = forwardRef(({ onSend, disabled = false, busy = false, placeholder = "Ask Wizz anything…" }, ref) => {
+const Composer = forwardRef(({ onSend, disabled = false, busy = false, voiceControl, placeholder = "Ask Wizz anything…" }, ref) => {
     const [text, setText] = useState("");
     const areaRef = useRef(null);
     const max = config.maxMessageLength;
@@ -59,6 +59,7 @@ const Composer = forwardRef(({ onSend, disabled = false, busy = false, placehold
                     onChange={(e) => setText(e.currentTarget.value.slice(0, max))}
                     onKeyDown={onKeyDown}
                 />
+                {voiceControl}
                 <ActionIcon
                     type="submit"
                     variant="filled"

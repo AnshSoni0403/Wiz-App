@@ -1,0 +1,71 @@
+.voice-control {
+    flex: none;
+    display: flex;
+    align-items: center;
+}
+
+.voice-control__status {
+    position: absolute;
+    inset: auto 12px calc(100% + 6px);
+    width: fit-content;
+    max-width: min(380px, calc(100% - 66px));
+    max-height: 5em;
+    overflow: auto;
+    margin: 0 auto;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-sm);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.voice-orb {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: var(--text-on-brand);
+    isolation: isolate;
+    background:
+        radial-gradient(circle at 32% 24%, var(--brand-light), transparent 53%),
+        radial-gradient(circle at 75% 83%, var(--brand-hover), transparent 67%),
+        var(--brand);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-soft) 45%, transparent),
+        0 2px 7px rgba(var(--brand-rgb), .3);
+}
+
+.voice-orb::before {
+    position: absolute;
+    z-index: -1;
+    inset: 3px;
+    border: 1px solid color-mix(in srgb, var(--brand-soft) 40%, transparent);
+    border-radius: inherit;
+    content: "";
+}
+
+.voice-orb[data-phase="listening"]::before,
+.voice-orb[data-phase="thinking"]::before,
+.voice-orb[data-phase="speaking"]::before {
+    animation: voice-orb-pulse 1.6s ease-out infinite;
+}
+
+.voice-orb[data-phase="thinking"]::before {
+    animation-duration: 2.3s;
+}
+
+.voice-orb:disabled {
+    opacity: .45;
+}
+
+@keyframes voice-orb-pulse {
+    from { transform: scale(.85); opacity: 1; }
+    to { transform: scale(1.3); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .voice-orb::before {
+        animation: none !important;
+    }
+}
