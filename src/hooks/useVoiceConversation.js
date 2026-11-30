@@ -40,8 +40,32 @@ export const spokenText = (reply) => {
 export const toSentences = (text) =>
     (text.match(/[^.!?\n]+[.!?]*/g) || []).map((part) => part.trim()).filter(Boolean);
 
+// Browsers load the voice list asynchronously; keep a copy so the first reply already gets the
+// chosen voice instead of the default one.
+let voiceList = [];
+const refreshVoices = () => {
+    const list = window.speechSynthesis?.getVoices?.() || [];
+    if (list.length) voiceList = list;
+};
+if (window.speechSynthesis?.addEventListener) {
+    window.speechSynthesis.addEventListener("voiceschanged", refreshVoices);
+}
+refreshVoices();
+
+/**
+ * Speech output must start from a tap on iOS/Safari. Speaking a silent utterance inside the tap
+ * unlocks later replies, which arrive after a network call.
+ */
+const unlockSpeech = () => {
+    const synth = window.speechSynthesis;
+    const Utterance = window.SpeechSynthesisUtterance;
+    if (!synth || !Utterance) return;
+    synth.speak(new Utterance(" "));
+};
+
 const pickVoice = () => {
-    const voices = window.speechSynthesis?.getVoices?.() || [];
+    if (!voiceList.length) refreshVoices();
+    const voices = voiceList;
     const base = (navigator.language || "en-US").toLowerCase().split("-")[0];
     const sameLanguage = voices.filter((v) => v.lang?.toLowerCase().startsWith(base));
     const pool = sameLanguage.length ? sameLanguage : voices.filter((v) => v.lang?.toLowerCase().startsWith("en"));
@@ -282,6 +306,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
             setNotice("Voice isn't supported in this browser. Type your message instead.");
             return;
         }
+        unlockSpeech(); // must run synchronously inside the tap, before any await
         const s = {
             active: true,
             phase: "idle",
