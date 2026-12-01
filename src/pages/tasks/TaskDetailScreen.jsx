@@ -199,7 +199,9 @@ const TaskDetailScreen = ({ basePath }) => {
     // Start first while it is still to do, then Mark done.
     const startable = ["pending", "accepted"].includes(task.status);
     const order = startable ? PRIMARY_ORDER : ["completed", "in_progress"];
-    const primary = order.find((s) => statusButtons.includes(s) && !isReopen(task, s)) || (statusButtons.length === 1 ? statusButtons[0] : null);
+    // The big next-step button (Start / Mark done) is for the person doing the work. A manager who assigned the task
+    // changes status from the "Change status" menu instead.
+    const primary = p.isAssignee ? order.find((s) => statusButtons.includes(s) && !isReopen(task, s)) || (statusButtons.length === 1 ? statusButtons[0] : null) : null;
     const secondary = statusButtons.filter((s) => s !== primary);
     const names = assigneeNames(task);
     const activity = [...(task.activity || [])].sort((a, b) => new Date(a.at) - new Date(b.at));

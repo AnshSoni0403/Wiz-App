@@ -3,7 +3,9 @@ import { IconMessageCircle, IconMessagePlus, IconSearch, IconTrash, IconX } from
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { deleteConversation, listConversations } from "../../api/wizz.api";
 import { friendlyMessage, toApiError } from "../../utils/errors";
-import { relativeTime } from "../../utils/format";
+import { ROLE_LABELS, relativeTime } from "../../utils/format";
+import UserMenu from "../UserMenu";
+import { useAuth } from "../../context/AuthContext";
 
 const DAY = 24 * 3600 * 1000;
 const groupOf = (value) => {
@@ -13,6 +15,26 @@ const groupOf = (value) => {
     if (t >= startOfToday) return "Today";
     if (t >= startOfToday - 6 * DAY) return "Previous 7 days";
     return "Older";
+};
+
+/** ChatGPT-style footer: who is signed in; tapping the avatar opens the account menu (profile, install, sign out). */
+const ProfileFooter = () => {
+    const { user, wizz } = useAuth();
+    const member = wizz?.member || {};
+    const name = member.name || user?.employeeName || "Wizz member";
+    return (
+        <div className="history-drawer__profile">
+            <UserMenu size={34} position="top-start" />
+            <div className="history-drawer__who">
+                <Text size="sm" fw={600} truncate>
+                    {name}
+                </Text>
+                <Text size="xs" c="dimmed" truncate>
+                    {ROLE_LABELS[member.role] || (wizz?.isOwner ? "Owner" : "Member")}
+                </Text>
+            </div>
+        </div>
+    );
 };
 
 /**
@@ -79,12 +101,14 @@ const HistoryDrawer = ({ open, onClose, activeId, onOpenConversation, onNewChat,
             opened={open}
             onClose={onClose}
             position="left"
-            size="min(100vw, 400px)"
+            size="min(82vw, 320px)"
             title={<Text fw={600} className="history-drawer__title">Chats</Text>}
             padding="sm"
-            classNames={{ content: "history-drawer" }}
+            classNames={{ content: "history-drawer", body: "history-drawer__body" }}
+            overlayProps={{ backgroundOpacity: 0.35, blur: 1 }}
+            transitionProps={{ duration: 200, timingFunction: "ease" }}
         >
-            <Stack gap="xs">
+            <Stack gap="xs" className="history-drawer__scroll">
                 <Button leftSection={<IconMessagePlus size={19} />} variant="light" color="gold" fullWidth onClick={onNewChat} className="history-drawer__new">
                     New chat
                 </Button>
@@ -172,6 +196,7 @@ const HistoryDrawer = ({ open, onClose, activeId, onOpenConversation, onNewChat,
                     </div>
                 ))}
             </Stack>
+            <ProfileFooter />
         </Drawer>
     );
 };

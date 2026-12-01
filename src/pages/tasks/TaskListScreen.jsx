@@ -7,6 +7,7 @@ import Sheet from "../../components/Sheet";
 import LiveToast from "../../components/LiveToast";
 import TaskCard, { TaskCardSkeleton } from "./TaskCard";
 import TaskBoard, { moveNeedsReason } from "./TaskBoard";
+import TaskCalendar from "./TaskCalendar";
 import TeamOverview from "./TeamOverview";
 import NewTaskSheet from "./NewTaskSheet";
 import TextSheet from "./TextSheet";
@@ -54,9 +55,16 @@ const SORTS = [
 
 const NO_FILTERS = { status: "", priority: "", scope: "mine", sort: "", date: "", from: "", to: "" };
 
+const LAYOUTS = [
+    { value: "list", label: "List", icon: "list" },
+    { value: "board", label: "Board", icon: "board" },
+    { value: "calendar", label: "Calendar", icon: "calendar" },
+];
+
 const readLayout = () => {
     try {
-        return window.localStorage.getItem(VIEW_KEY) === "board" ? "board" : "list";
+        const v = window.localStorage.getItem(VIEW_KEY);
+        return LAYOUTS.some((l) => l.value === v) ? v : "list";
     } catch {
         return "list";
     }
@@ -185,8 +193,9 @@ const TaskListScreen = ({ access, basePath }) => {
     const segments = mode === "team" ? TEAM_VIEWS : MY_SEGMENTS;
     const current = segments.find((s) => s.key === segment) || segments[0];
     // The board shows every status at once; the team overview replaces the list only in list layout.
-    const showOverview = !board && mode === "team" && current.key === "overview";
-    const showList = !showOverview;
+    const calendar = layout === "calendar";
+    const showOverview = layout === "list" && mode === "team" && current.key === "overview";
+    const showList = !showOverview && !calendar;
 
     const dates = useMemo(() => dateParams(filters.date, filters.from, filters.to), [filters.date, filters.from, filters.to]);
 
@@ -312,11 +321,6 @@ const TaskListScreen = ({ access, basePath }) => {
     return (
         <div className="page">
             <TopBar title="Tasks" subtitle={subtitle}>
-                <Tooltip label={board ? "List view" : "Board view"}>
-                    <ActionIcon color="dark" variant="subtle" onClick={() => switchLayout(board ? "list" : "board")} aria-label={board ? "Show as list" : "Show as board"}>
-                        <Icon name={board ? "list" : "board"} size={19} />
-                    </ActionIcon>
-                </Tooltip>
                 <ActionIcon
                     color={searchOpen ? "gold" : "dark"}
                     variant={searchOpen ? "light" : "subtle"}
@@ -357,19 +361,39 @@ const TaskListScreen = ({ access, basePath }) => {
                         mb={8}
                     />
                 </Collapse>
-                {manager ? (
+                <Group gap={8} wrap="nowrap" mb={8}>
+                    {manager ? (
+                        <SegmentedControl
+                            aria-label="Whose tasks"
+                            value={mode}
+                            style={{ flex: 1 }}
+                            data={[
+                                { value: "mine", label: "Mine" },
+                                { value: "team", label: "Team" },
+                            ]}
+                            onChange={(view) => setParam(view === "mine" ? { view: null, seg: null, team: null, assignee: null } : { view: "team", seg: null })}
+                        />
+                    ) : (
+                        <span style={{ flex: 1 }} />
+                    )}
                     <SegmentedControl
-                        aria-label="Task view"
-                        value={mode}
-                        data={[
-                            { value: "mine", label: "Mine" },
-                            { value: "team", label: "Team" },
-                        ]}
-                        onChange={(view) => setParam(view === "mine" ? { view: null, seg: null, team: null, assignee: null } : { view: "team", seg: null })}
-                        mb={8}
+                        aria-label="Layout"
+                        className="tk-layout-switch"
+                        value={layout}
+                        onChange={switchLayout}
+                        data={LAYOUTS.map((l) => ({
+                            value: l.value,
+                            label: (
+                                <Tooltip label={l.label} withArrow>
+                                    <span className="tk-layout-switch__icon" aria-label={l.label}>
+                                        <Icon name={l.icon} size={17} />
+                                    </span>
+                                </Tooltip>
+                            ),
+                        }))}
                     />
-                ) : null}
-                {!board ? (
+                </Group>
+                {layout === "list" ? (
                     <ScrollArea type="never" offsetScrollbars={false}>
                         <Group gap={6} wrap="nowrap" role="tablist" aria-label="Task lists" className="tk-chips">
                             {segments.map((s) => {
@@ -418,7 +442,9 @@ const TaskListScreen = ({ access, basePath }) => {
                     </Group>
                 ) : null}
 
-                {showOverview ? (
+                {calendar ? (
+                    <TaskCalendar query={baseQuery} basePath={basePath} showAssignees={mode === "team" || filters.scope !== "mine"} reloadKey={reloadKey} />
+                ) : showOverview ? (
                     <TeamOverview
                         summary={summary}
                         teamId={teamId}

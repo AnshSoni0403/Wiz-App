@@ -1843,3 +1843,217 @@
 .tk-pboard__pager {
     padding-bottom: 4px;
 }
+
+/* Layout switch (List · Board · Calendar) */
+.tk-layout-switch {
+    flex-shrink: 0;
+}
+.tk-layout-switch__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 18px;
+}
+
+/* Kanban — phones: real side-by-side columns in a horizontal, snapping strip */
+@media (max-width: 899px) {
+    .tk-board {
+        grid-auto-columns: 72vw;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        margin-inline: -14px;
+        padding-inline: 14px;
+        scroll-padding-inline: 14px;
+        align-items: start;
+    }
+    .tk-board::-webkit-scrollbar {
+        display: none;
+    }
+    .tk-col {
+        max-height: calc(100dvh - 250px);
+        min-height: 300px;
+    }
+    .tk-col__body {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}
+.tk-col__head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+.tk-col--todo {
+    border-top: 3px solid var(--mantine-color-gray-4);
+}
+.tk-col--doing {
+    border-top: 3px solid var(--mantine-color-blue-5);
+}
+.tk-col--blocked {
+    border-top: 3px solid var(--mantine-color-red-5);
+}
+.tk-col--done {
+    border-top: 3px solid var(--mantine-color-teal-5);
+}
+.tk-board-dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 6px;
+}
+.tk-board-dots__dot {
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--border-strong);
+    transition: width 150ms ease, background-color 150ms ease;
+}
+.tk-board-dots__dot.is-on {
+    width: 18px;
+    background: var(--brand);
+}
+
+/* Calendar */
+.tk-cal__head {
+    margin-bottom: 10px;
+}
+.tk-cal__grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    padding: 6px;
+    border-radius: 16px;
+    background: var(--canvas);
+    border: 1px solid var(--border);
+}
+.tk-cal__wd {
+    padding: 4px 0 6px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--mantine-color-dimmed);
+    text-transform: uppercase;
+}
+.tk-cal__day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-height: 46px;
+    padding: 5px 2px;
+    border-radius: 12px;
+    transition: background-color 120ms ease;
+}
+.tk-cal__day:hover {
+    background: var(--brand-soft);
+}
+.tk-cal__day.is-out {
+    opacity: 0.38;
+}
+.tk-cal__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.tk-cal__day.is-today .tk-cal__num {
+    color: var(--brand);
+    box-shadow: inset 0 0 0 1.5px var(--brand);
+}
+.tk-cal__day.is-selected .tk-cal__num {
+    background: var(--brand);
+    color: #fff;
+    box-shadow: none;
+}
+.tk-cal__dots {
+    display: flex;
+    gap: 3px;
+}
+.tk-cal__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    display: inline-block;
+    flex-shrink: 0;
+}
+.tk-cal__dot--open,
+.tk-cal__chip--open {
+    --tone: var(--mantine-color-blue-6);
+}
+.tk-cal__dot--overdue,
+.tk-cal__chip--overdue {
+    --tone: var(--mantine-color-red-6);
+}
+.tk-cal__dot--blocked,
+.tk-cal__chip--blocked {
+    --tone: var(--mantine-color-orange-6);
+}
+.tk-cal__dot--done,
+.tk-cal__chip--done {
+    --tone: var(--mantine-color-teal-6);
+}
+.tk-cal__dot {
+    background: var(--tone);
+}
+.tk-cal__agenda {
+    margin-top: 16px;
+}
+.tk-cal__empty {
+    padding: 22px 8px;
+    border: 1px dashed var(--border-strong);
+    border-radius: 12px;
+}
+/* Desktop: taller cells with task titles */
+.tk-cal--wide .tk-cal__day {
+    align-items: stretch;
+    min-height: 104px;
+    padding: 4px;
+    border: 1px solid transparent;
+}
+.tk-cal--wide .tk-cal__day.is-selected {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+}
+.tk-cal--wide .tk-cal__num {
+    align-self: flex-end;
+    width: 26px;
+    height: 26px;
+}
+.tk-cal__items {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.tk-cal__chip {
+    display: block;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--mantine-color-text);
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: color-mix(in srgb, var(--tone) 14%, transparent);
+    border-left: 3px solid var(--tone);
+}
+.tk-cal__chip:hover {
+    background: color-mix(in srgb, var(--tone) 24%, transparent);
+}
+.tk-cal__more {
+    font-size: 11px;
+    color: var(--mantine-color-dimmed);
+    padding-left: 4px;
+}

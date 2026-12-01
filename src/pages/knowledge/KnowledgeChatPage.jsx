@@ -1,9 +1,9 @@
 import { ActionIcon, Alert, Button, Group, Skeleton, Stack, Tooltip } from "@mantine/core";
-import { IconAlertTriangle, IconArrowDown, IconHistory, IconInfoCircle, IconMessagePlus } from "@tabler/icons-react";
+import { IconAlertTriangle, IconArrowDown, IconEdit, IconInfoCircle, IconMenu2 } from "@tabler/icons-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import TopBar from "../../components/TopBar";
-import VoiceOrb from "../../components/knowledge/VoiceOrb";
+// Voice input is switched off for now (see the Composer below).
+// import VoiceOrb from "../../components/knowledge/VoiceOrb";
 import Composer from "../../components/knowledge/Composer";
 import HistoryDrawer from "../../components/knowledge/HistoryDrawer";
 import Welcome from "../../components/knowledge/Welcome";
@@ -349,18 +349,20 @@ const KnowledgeChatPage = () => {
 
     return (
         <div className="page page--chat">
-            <TopBar title="Ask Wizz" logoOnly>
+            {/* ChatGPT-style header: chats (with the profile at the bottom) on the left, title, new chat on the right. */}
+            <header className="chat-header">
                 <Tooltip label="Chats">
-                    <ActionIcon onClick={() => setHistoryOpen(true)} aria-label="Conversation history" color="dark">
-                        <IconHistory size={20} stroke={1.75} />
+                    <ActionIcon onClick={() => setHistoryOpen(true)} aria-label="Open chats" color="dark" variant="subtle" size={40} radius="xl">
+                        <IconMenu2 size={22} stroke={1.75} />
                     </ActionIcon>
                 </Tooltip>
+                <h1 className="chat-header__title">Wizz</h1>
                 <Tooltip label="New chat">
-                    <ActionIcon onClick={newChat} aria-label="New chat" color="dark">
-                        <IconMessagePlus size={20} stroke={1.75} />
+                    <ActionIcon onClick={newChat} aria-label="New chat" color="dark" variant="subtle" size={40} radius="xl">
+                        <IconEdit size={21} stroke={1.75} />
                     </ActionIcon>
                 </Tooltip>
-            </TopBar>
+            </header>
 
             <div className="chat-scroll" ref={scrollRef} onScroll={onScroll}>
                 <div className="chat-thread">
@@ -396,7 +398,7 @@ const KnowledgeChatPage = () => {
                     ) : null}
 
                     {empty ? (
-                        <Welcome name={name} />
+                        <Welcome name={name} onSuggestion={aiOff ? null : (text) => send(text)} />
                     ) : null}
 
                     {messages.map((m) =>
@@ -439,15 +441,16 @@ const KnowledgeChatPage = () => {
                     }}
                     busy={sending}
                     disabled={loadingConversation}
-                    voiceControl={
-                        <VoiceOrb
-                            ref={voiceRef}
-                            onSend={send}
-                            onDraft={(text) => composerRef.current?.setVoiceDraft(text)}
-                            busy={sending}
-                            disabled={loadingConversation || aiOff}
-                        />
-                    }
+                    // Voice input is switched off for now; restore this prop to bring the mic back.
+                    // voiceControl={
+                    //     <VoiceOrb
+                    //         ref={voiceRef}
+                    //         onSend={send}
+                    //         onDraft={(text) => composerRef.current?.setVoiceDraft(text)}
+                    //         busy={sending}
+                    //         disabled={loadingConversation || aiOff}
+                    //     />
+                    // }
                 />
             </div>
 
