@@ -23,6 +23,8 @@ import {
     IconFileDescription,
     IconFilter,
     IconFlag,
+    IconLayoutKanban,
+    IconCalendar,
     IconHistory,
     IconHome,
     IconInfoCircle,
@@ -116,6 +118,8 @@ const ICONS = {
     clock: IconClock,
     due: IconCalendarDue,
     flag: IconFlag,
+    board: IconLayoutKanban,
+    calendar: IconCalendar,
 };
 
 export const ICON_NAMES = Object.keys(ICONS);

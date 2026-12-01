@@ -1,39 +1,113 @@
 /**
  * Display helpers for tasks. Labels follow the shared contract; the server's statusLabel wins when present.
  */
+// Simple flow: To do → In progress → Done (or Blocked / Cancelled). No accept/decline step and no manager review;
+// legacy "accepted"/"verified"/"declined" rows are shown as To do / Done / Cancelled.
 export const STATUS_LABELS = {
-    pending: "Assigned",
-    accepted: "Accepted",
+    pending: "To do",
+    accepted: "To do",
     in_progress: "In progress",
     blocked: "Blocked",
     completed: "Done",
-    verified: "Verified",
-    declined: "Declined",
+    verified: "Done",
+    declined: "Cancelled",
     cancelled: "Cancelled",
 };
 
+/** Statuses offered in filters (legacy ones are folded into these). */
+export const FILTER_STATUSES = [
+    { value: "pending,accepted", label: "To do" },
+    { value: "in_progress", label: "In progress" },
+    { value: "blocked", label: "Blocked" },
+    { value: "completed,verified", label: "Done" },
+    { value: "cancelled,declined", label: "Cancelled" },
+];
+
 /** Button text for moving a task to a status. */
 export const STATUS_ACTIONS = {
-    accepted: "Accept",
     in_progress: "Start",
     blocked: "Mark blocked",
     completed: "Mark done",
-    verified: "Verify",
-    declined: "Decline",
     cancelled: "Cancel task",
-    pending: "Move to assigned",
+    pending: "Move to To do",
 };
 
+/** Statuses never offered as buttons (old workflow steps). */
+export const HIDDEN_STATUS_ACTIONS = ["accepted", "declined", "verified"];
+
 export const CLOSED_STATUSES = ["completed", "verified", "declined", "cancelled"];
-export const REASON_STATUSES = ["blocked", "declined"];
+export const REASON_STATUSES = ["blocked"];
+
+/** Kanban columns: the status a card gets when dropped, and the statuses each column shows. */
+export const BOARD_COLUMNS = [
+    { key: "todo", label: "To do", status: "pending", statuses: ["pending", "accepted"], color: "gray" },
+    { key: "doing", label: "In progress", status: "in_progress", statuses: ["in_progress"], color: "blue" },
+    { key: "blocked", label: "Blocked", status: "blocked", statuses: ["blocked", "on_hold"], color: "red" },
+    { key: "done", label: "Done", status: "completed", statuses: ["completed", "verified"], color: "green" },
+];
+export const boardColumnOf = (task) => BOARD_COLUMNS.find((c) => c.statuses.includes(task?.status))?.key || null;
 
 export const PRIORITY_LABELS = { low: "Low", medium: "Medium", high: "High", urgent: "Urgent" };
 
 export const statusLabel = (task) => {
     if (!task) return "";
-    if (task.statusLabel) return task.statusLabel;
-    if (task.status === "completed") return task.requiresReview ? "Done – awaiting review" : "Done";
-    return STATUS_LABELS[task.status] || task.status || "";
+    return STATUS_LABELS[task.status] || task.statusLabel || task.status || "";
+};
+
+// ------------------------------------------------------------------ date filter
+
+const pad = (n) => String(n).padStart(2, "0");
+/** Local calendar day as YYYY-MM-DD (not UTC). */
+export const localYmd = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const plusDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+export const DATE_PRESETS = [
+    { value: "", label: "Any time" },
+    { value: "overdue", label: "Overdue" },
+    { value: "today", label: "Today" },
+    { value: "tomorrow", label: "Tomorrow" },
+    { value: "this_week", label: "This week" },
+    { value: "next_7", label: "Next 7 days" },
+    { value: "this_month", label: "This month" },
+    { value: "none", label: "No due date" },
+    { value: "custom", label: "Custom" },
+];
+
+/** A date preset (+ custom from/to) → list query params { dueFrom, dueTo, noDue, quick }. */
+export const dateParams = (preset, from = "", to = "", now = new Date()) => {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    switch (preset) {
+        case "overdue":
+            return { quick: "overdue" };
+        case "today":
+            return { dueFrom: localYmd(today), dueTo: localYmd(today) };
+        case "tomorrow":
+            return { dueFrom: localYmd(plusDays(today, 1)), dueTo: localYmd(plusDays(today, 1)) };
+        case "this_week": {
+            const monday = plusDays(today, -((today.getDay() + 6) % 7));
+            return { dueFrom: localYmd(monday), dueTo: localYmd(plusDays(monday, 6)) };
+        }
+        case "next_7":
+            return { dueFrom: localYmd(today), dueTo: localYmd(plusDays(today, 6)) };
+        case "this_month":
+            return { dueFrom: localYmd(new Date(today.getFullYear(), today.getMonth(), 1)), dueTo: localYmd(new Date(today.getFullYear(), today.getMonth() + 1, 0)) };
+        case "none":
+            return { noDue: "1" };
+        case "custom":
+            return { dueFrom: from || undefined, dueTo: to || undefined };
+        default:
+            return {};
+    }
+};
+
+const shortDay = (ymd) => (ymd ? new Date(`${ymd}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "");
+export const dateFilterLabel = (preset, from, to) => {
+    if (!preset) return "";
+    if (preset !== "custom") return DATE_PRESETS.find((p) => p.value === preset)?.label || "";
+    if (from && to) return from === to ? shortDay(from) : `${shortDay(from)} – ${shortDay(to)}`;
+    if (from) return `From ${shortDay(from)}`;
+    if (to) return `Until ${shortDay(to)}`;
+    return "";
 };
 
 /** Moving a closed task back to work is a reopen and needs a reason. */

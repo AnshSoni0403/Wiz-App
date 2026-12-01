@@ -6,7 +6,7 @@ import { useMediaQuery } from "@mantine/hooks";
  * side drawer on every size. Props are stable: open, title, onClose, children, footer, side, busy.
  * The footer sticks to the bottom of the sheet; put the primary action there.
  */
-const Sheet = ({ open, title, onClose, children, footer = null, side = "bottom", busy = false, size }) => {
+const Sheet = ({ open, title, onClose, children, footer = null, side = "bottom", busy = false, size, alwaysBottom = false }) => {
     const wide = useMediaQuery("(min-width: 768px)");
     const common = {
         opened: open,
@@ -24,7 +24,8 @@ const Sheet = ({ open, title, onClose, children, footer = null, side = "bottom",
         </>
     );
 
-    if (side === "bottom" && wide) {
+    // alwaysBottom: a bottom sheet on every screen size (centred, max ~36rem wide on desktop), e.g. filters.
+    if (side === "bottom" && wide && !alwaysBottom) {
         return (
             <Modal {...common} size={size || "lg"} radius="lg">
                 {body}
@@ -37,7 +38,7 @@ const Sheet = ({ open, title, onClose, children, footer = null, side = "bottom",
             position={side}
             size={side === "bottom" ? "auto" : size || "min(100vw, 26rem)"}
             radius={side === "bottom" ? "lg" : 0}
-            classNames={{ ...common.classNames, content: `tk-sheet tk-sheet--${side}` }}
+            classNames={{ ...common.classNames, content: `tk-sheet tk-sheet--${side}${alwaysBottom ? " tk-sheet--floating" : ""}` }}
         >
             {body}
         </Drawer>

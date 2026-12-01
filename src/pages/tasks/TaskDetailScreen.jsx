@@ -37,7 +37,6 @@ import {
     deleteAttachment,
     deleteChecklistItem,
     getTask,
-    reviewTask,
     setFollowUp,
     setTaskStatus,
     setWatching,
@@ -50,6 +49,7 @@ import { friendlyMessage, isRetryable, toApiError } from "../../utils/errors";
 import { relativeTime } from "../../utils/format";
 import {
     MAX_ATTACHMENT_BYTES,
+    HIDDEN_STATUS_ACTIONS,
     PRIORITY_LABELS,
     actionLabel,
     assigneeNames,
@@ -80,14 +80,14 @@ const ACTIVITY_ICONS = {
     watch: "eye",
 };
 const ACTIVITY_COLORS = { comment: "gold", follow_up: "orange", review: "teal", escalation: "red", reminder: "blue" };
-const STATUS_ICONS = { accepted: "check", in_progress: "start", blocked: "blocked", completed: "done", verified: "done", declined: "close", cancelled: "close" };
+const STATUS_ICONS = { pending: "refresh", in_progress: "start", blocked: "blocked", completed: "done", cancelled: "close" };
 /** The next step people most likely want, in order of preference. */
-const PRIMARY_ORDER = ["completed", "in_progress", "accepted"];
+const PRIMARY_ORDER = ["in_progress", "completed"];
 
 const isTask = (data) => Boolean(data && typeof data === "object" && data._id);
 
 /**
- * One task: hero summary, follow-up / blocked notices, manager review, then Activity · Checklist · Files.
+ * One task: hero summary, follow-up / blocked notices, then Activity · Checklist · Files.
  * Status actions and the reply box sit in a dock at the bottom; secondary actions live in the ⋯ menu.
  */
 const TaskDetailScreen = ({ basePath }) => {
@@ -194,9 +194,12 @@ const TaskDetailScreen = ({ basePath }) => {
     const p = task.permissions || { canManage: task.canManage, isAssignee: task.isAssignee, allowedStatuses: [] };
     const canWork = Boolean(p.canWork || p.isAssignee || p.canManage);
     const open = !["completed", "verified", "cancelled", "declined"].includes(task.status);
-    const reviewing = Boolean(p.canReview && task.status === "completed");
-    const statusButtons = (p.allowedStatuses || []).filter((s) => s !== task.status && !(reviewing && (s === "verified" || s === "in_progress")));
-    const primary = PRIMARY_ORDER.find((s) => statusButtons.includes(s) && !isReopen(task, s)) || (statusButtons.length === 1 ? statusButtons[0] : null);
+    // No accept/decline and no manager review: To do → Start → Mark done (old steps are never offered).
+    const statusButtons = (p.allowedStatuses || []).filter((s) => s !== task.status && !HIDDEN_STATUS_ACTIONS.includes(s));
+    // Start first while it is still to do, then Mark done.
+    const startable = ["pending", "accepted"].includes(task.status);
+    const order = startable ? PRIMARY_ORDER : ["completed", "in_progress"];
+    const primary = order.find((s) => statusButtons.includes(s) && !isReopen(task, s)) || (statusButtons.length === 1 ? statusButtons[0] : null);
     const secondary = statusButtons.filter((s) => s !== primary);
     const names = assigneeNames(task);
     const activity = [...(task.activity || [])].sort((a, b) => new Date(a.at) - new Date(b.at));
@@ -206,10 +209,6 @@ const TaskDetailScreen = ({ basePath }) => {
     const replyMode = task.needsFollowUp && p.isAssignee;
 
     const changeStatus = (status) => {
-        if (status === "verified" && task.status === "completed") {
-            quiet(run("status", () => reviewTask(task._id, "approve"), "Task verified"));
-            return;
-        }
         if (needsReason(task, status)) {
             setSheet({ kind: "reason", status });
             return;
@@ -219,8 +218,7 @@ const TaskDetailScreen = ({ basePath }) => {
 
     const reasonCopy = (status) => {
         if (isReopen(task, status)) return { title: "Reopen task", label: "Why is it being reopened?", submit: "Reopen" };
-        if (status === "blocked") return { title: "What's blocking it?", label: "Reason", submit: "Mark blocked" };
-        return { title: "Decline task", label: "Why are you declining it?", submit: "Decline" };
+        return { title: "What's blocking it?", label: "Reason", submit: "Mark blocked" };
     };
 
     const sendComment = async (e) => {
@@ -283,7 +281,7 @@ const TaskDetailScreen = ({ basePath }) => {
 
     return (
         <div className="page">
-            <TopBar title={task.number ? `Task #${task.number}` : "Task"} subtitle={statusLabel(task)} back={basePath}>
+            <TopBar title="Task" subtitle={statusLabel(task)} back={basePath}>
                 <Menu position="bottom-end" width={230}>
                     <Menu.Target>
                         <ActionIcon color="dark" aria-label="More task actions">
@@ -373,11 +371,7 @@ const TaskDetailScreen = ({ basePath }) => {
                         <Fact icon="user" label="Assigned by">
                             {task.createdByName || "—"}
                         </Fact>
-                        {task.requiresReview ? (
-                            <Fact icon="done" label="Review">
-                                {task.verifiedAt ? `Verified${task.reviewedByName ? ` by ${task.reviewedByName}` : ""}` : "Manager checks it"}
-                            </Fact>
-                        ) : task.watchers?.length ? (
+                        {task.watchers?.length ? (
                             <Fact icon="eye" label="Watching">
                                 {task.watchers.map((w) => w.employeeName || w.name).join(", ")}
                             </Fact>
@@ -419,31 +413,6 @@ const TaskDetailScreen = ({ basePath }) => {
                     </Alert>
                 ) : null}
 
-                {reviewing ? (
-                    <Card padding="md" className="tk-review" aria-label="Review">
-                        <Group gap="sm" wrap="nowrap" align="flex-start">
-                            <ThemeIcon color="teal" variant="light" radius="xl" size={34}>
-                                <Icon name="done" size={18} />
-                            </ThemeIcon>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                                <Text fw={600} size="sm">
-                                    Ready for your review
-                                </Text>
-                                <Text size="xs" c="dimmed">
-                                    {names.join(", ") || "The assignee"} marked this done{task.completedAt ? ` ${relativeTime(task.completedAt)}` : ""}. Check the activity and files.
-                                </Text>
-                            </div>
-                        </Group>
-                        <Group grow mt="sm">
-                            <Button variant="default" disabled={Boolean(busy)} onClick={() => setSheet({ kind: "reviewReopen" })}>
-                                Reopen
-                            </Button>
-                            <Button color="gold" loading={busy === "review"} disabled={Boolean(busy) && busy !== "review"} leftSection={<Icon name="check" size={16} />} onClick={() => quiet(run("review", () => reviewTask(task._id, "approve"), "Task verified"))}>
-                                Verify
-                            </Button>
-                        </Group>
-                    </Card>
-                ) : null}
 
                 <Tabs value={tab} onChange={(v) => v && setTab(v)} variant="pills" radius="xl" keepMounted={false}>
                     <Tabs.List grow className="tk-tabs">
@@ -620,7 +589,7 @@ const TaskDetailScreen = ({ basePath }) => {
 
             {primary || secondary.length || p.canComment !== false ? (
                 <div className="tk-dock">
-                    {!reviewing && (primary || secondary.length) ? (
+                    {primary || secondary.length ? (
                         <Group gap={6} wrap="nowrap" className="tk-dock__actions" aria-label="Status actions">
                             {primary ? (
                                 <Button
@@ -645,7 +614,7 @@ const TaskDetailScreen = ({ basePath }) => {
                                         {secondary.map((s) => (
                                             <Menu.Item
                                                 key={s}
-                                                color={s === "cancelled" || s === "declined" ? "red" : undefined}
+                                                color={s === "cancelled" ? "red" : undefined}
                                                 leftSection={<Icon name={isReopen(task, s) ? "refresh" : STATUS_ICONS[s] || "check"} size={15} />}
                                                 onClick={() => changeStatus(s)}
                                             >
@@ -713,19 +682,6 @@ const TaskDetailScreen = ({ basePath }) => {
                     onClose={() => setSheet(null)}
                     onSubmit={async (reason) => {
                         await run("status", () => setTaskStatus(task._id, sheet.status, reason), isReopen(task, sheet.status) ? "Task reopened" : "Status updated");
-                        setSheet(null);
-                    }}
-                />
-            ) : null}
-            {sheet?.kind === "reviewReopen" ? (
-                <TextSheet
-                    open
-                    title="Reopen for more work"
-                    label="What still needs doing?"
-                    submitLabel="Reopen"
-                    onClose={() => setSheet(null)}
-                    onSubmit={async (note) => {
-                        await run("review", () => reviewTask(task._id, "reopen", note), "Task reopened");
                         setSheet(null);
                     }}
                 />

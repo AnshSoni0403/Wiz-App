@@ -48,11 +48,10 @@ const TaskCard = ({ task, to, showAssignees = false }) => {
     const total = Number(task.checklistTotal) || 0;
     const done = Number(task.checklistDone) || 0;
     return (
-        <Card component={Link} to={to} className={`tk-card ${task.isOverdue ? "tk-card--overdue" : ""}`} padding="sm" aria-label={`Task ${task.number ? `#${task.number} ` : ""}${task.title}, ${statusLabel(task)}${due ? `, ${due}` : ""}`}>
+        <Card component={Link} to={to} className={`tk-card ${task.isOverdue ? "tk-card--overdue" : ""}`} padding="sm" aria-label={`Task ${task.title}, ${statusLabel(task)}${due ? `, ${due}` : ""}`}>
             <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
                 <div className="tk-card__main">
                     <Group gap={6} wrap="nowrap" className="tk-card__line">
-                        {task.number ? <span className="tk-num">#{task.number}</span> : null}
                         <Text component="span" fw={600} size="sm" lineClamp={1} className="tk-card__title">
                             {task.title}
                         </Text>

@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Badge, Button, CloseButton, Collapse, Group, Indicator, ScrollArea, SegmentedControl, Select, Stack, Text, TextInput, ThemeIcon, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Alert, Badge, Button, Chip, CloseButton, Collapse, Group, Indicator, ScrollArea, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput, ThemeIcon, Tooltip, UnstyledButton } from "@mantine/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import TopBar from "../../components/TopBar";
@@ -6,15 +6,19 @@ import Icon from "../../components/Icon";
 import Sheet from "../../components/Sheet";
 import LiveToast from "../../components/LiveToast";
 import TaskCard, { TaskCardSkeleton } from "./TaskCard";
+import TaskBoard, { moveNeedsReason } from "./TaskBoard";
 import TeamOverview from "./TeamOverview";
 import NewTaskSheet from "./NewTaskSheet";
-import { getTaskSummary, listTasks, listTeams } from "../../api/tasks.api";
+import TextSheet from "./TextSheet";
+import { getTaskSummary, listTasks, listTeams, setTaskStatus } from "../../api/tasks.api";
 import { useNotifications } from "../../context/NotificationsContext";
 import useToast from "../../hooks/useToast";
 import { friendlyMessage, isRetryable, toApiError } from "../../utils/errors";
-import { PRIORITY_LABELS, STATUS_LABELS, isManagerAccess } from "../../utils/tasks";
+import { CLOSED_STATUSES, DATE_PRESETS, FILTER_STATUSES, PRIORITY_LABELS, dateFilterLabel, dateParams, isManagerAccess } from "../../utils/tasks";
 
 const PER_PAGE = 20;
+const BOARD_PAGE = 100;
+const VIEW_KEY = "wizz.tasks.layout";
 
 /** My-work segments (scope "mine": assigned to me or shared with my team). */
 const MY_SEGMENTS = [
@@ -27,11 +31,11 @@ const MY_SEGMENTS = [
 /** Team lists (managers): everything the server lets them see. */
 const TEAM_VIEWS = [
     { key: "overview", label: "Overview" },
-    { key: "review", label: "Review", quick: "review", count: "review" },
     { key: "overdue", label: "Overdue", quick: "overdue", count: "overdue", alert: true },
     { key: "followUp", label: "Follow-ups", quick: "followUp", count: "followUp" },
     { key: "blocked", label: "Blocked", quick: "blocked", count: "blocked", alert: true },
     { key: "open", label: "All open", quick: "open", count: "open" },
+    { key: "done", label: "Done", quick: "completed", count: null },
 ];
 
 const SCOPES = [
@@ -42,13 +46,21 @@ const SCOPES = [
 ];
 
 const SORTS = [
-    { value: "rec", label: "Recommended" },
-    { value: "dueDate:asc", label: "Due date (soonest)" },
+    { value: "", label: "Recommended" },
+    { value: "dueDate:asc", label: "Due soonest" },
     { value: "createdAt:desc", label: "Newest" },
     { value: "priority:desc", label: "Priority" },
 ];
 
-const NO_FILTERS = { status: "", priority: "", scope: "mine", sort: "" };
+const NO_FILTERS = { status: "", priority: "", scope: "mine", sort: "", date: "", from: "", to: "" };
+
+const readLayout = () => {
+    try {
+        return window.localStorage.getItem(VIEW_KEY) === "board" ? "board" : "list";
+    } catch {
+        return "list";
+    }
+};
 
 const emptyText = (segment, filtered) => {
     if (filtered) return { icon: "search", title: "No tasks match", body: "Try another search or clear the filters." };
@@ -58,9 +70,7 @@ const emptyText = (segment, filtered) => {
         case "overdue":
             return { icon: "done", title: "Nothing overdue", body: "You're on top of your deadlines." };
         case "done":
-            return { icon: "done", title: "No finished tasks yet", body: "Tasks you complete are kept here with their history." };
-        case "review":
-            return { icon: "done", title: "Nothing to review", body: "Completed team tasks that need your check appear here." };
+            return { icon: "done", title: "No finished tasks yet", body: "Completed tasks are kept here with their history." };
         case "followUp":
             return { icon: "flag", title: "No open follow-ups", body: "Update requests you've sent appear here until answered." };
         case "blocked":
@@ -70,9 +80,33 @@ const emptyText = (segment, filtered) => {
     }
 };
 
+/** A compact labelled group of chips in the filter sheet. */
+const FilterGroup = ({ label, children }) => (
+    <div className="tk-fgroup">
+        <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={8}>
+            {label}
+        </Text>
+        {children}
+    </div>
+);
+
+/** A row of single-choice chips. */
+const ChipRow = ({ value, onChange, options }) => (
+    <Chip.Group value={value} onChange={onChange}>
+        <Group gap={6}>
+            {options.map((o) => (
+                <Chip key={o.value || "_any"} value={o.value} size="sm" radius="xl" color="gold" variant="light">
+                    {o.label}
+                </Chip>
+            ))}
+        </Group>
+    </Chip.Group>
+);
+
 /**
- * Task lists: "My tasks" filters for everyone; managers get a "Team" view with counts, workload and
- * review queues. Search (header), filters (sheet), chip filters with counts, "Load more"; state in the URL.
+ * Task lists: "My tasks" filters for everyone; managers get a "Team" view with counts and workload. Search (header),
+ * filters (bottom sheet: show, due date, status, priority, sort), chip lists with counts, a List | Board toggle;
+ * state in the URL (lists) and on the device (layout).
  */
 const TaskListScreen = ({ access, basePath }) => {
     const manager = isManagerAccess(access);
@@ -81,6 +115,7 @@ const TaskListScreen = ({ access, basePath }) => {
     const segment = params.get("seg") || (mode === "team" ? "overview" : "todo");
     const teamId = params.get("team") || "";
     const assignee = params.get("assignee") || "";
+    const [layout, setLayout] = useState(readLayout);
     const [q, setQ] = useState(params.get("q") || "");
     const [query, setQuery] = useState(params.get("q") || "");
     const [searchOpen, setSearchOpen] = useState(Boolean(params.get("q")));
@@ -88,6 +123,7 @@ const TaskListScreen = ({ access, basePath }) => {
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [draftFilters, setDraftFilters] = useState(filters);
     const [newOpen, setNewOpen] = useState(false);
+    const [reasonFor, setReasonFor] = useState(null); // { task, col } waiting for a reason (board move)
 
     const [items, setItems] = useState([]);
     const [total, setTotal] = useState(0);
@@ -103,6 +139,8 @@ const TaskListScreen = ({ access, basePath }) => {
     const seq = useRef(0);
     const searchRef = useRef(null);
 
+    const board = layout === "board";
+
     const setParam = (patch) => {
         const next = new URLSearchParams(params);
         for (const [k, v] of Object.entries(patch)) {
@@ -110,6 +148,15 @@ const TaskListScreen = ({ access, basePath }) => {
             else next.set(k, v);
         }
         setParams(next, { replace: true });
+    };
+
+    const switchLayout = (next) => {
+        setLayout(next);
+        try {
+            window.localStorage.setItem(VIEW_KEY, next);
+        } catch {
+            /* private mode: the choice just isn't remembered */
+        }
     };
 
     // Debounced search.
@@ -137,14 +184,18 @@ const TaskListScreen = ({ access, basePath }) => {
 
     const segments = mode === "team" ? TEAM_VIEWS : MY_SEGMENTS;
     const current = segments.find((s) => s.key === segment) || segments[0];
-    const showList = !(mode === "team" && current.key === "overview");
+    // The board shows every status at once; the team overview replaces the list only in list layout.
+    const showOverview = !board && mode === "team" && current.key === "overview";
+    const showList = !showOverview;
+
+    const dates = useMemo(() => dateParams(filters.date, filters.from, filters.to), [filters.date, filters.from, filters.to]);
 
     const baseQuery = useMemo(() => {
         const [sorton, sortdir] = (filters.sort || "").split(":");
         const scope = mode === "team" ? "all" : filters.scope || "mine";
         return {
             scope,
-            quick: current.quick,
+            quick: dates.quick || (board ? undefined : current.quick),
             status: filters.status,
             priority: filters.priority,
             teamId: mode === "team" ? teamId : "",
@@ -152,18 +203,22 @@ const TaskListScreen = ({ access, basePath }) => {
             q: query,
             sorton,
             sortdir,
+            dueFrom: dates.dueFrom,
+            dueTo: dates.dueTo,
+            noDue: dates.noDue,
         };
-    }, [mode, current.quick, filters, teamId, assignee, query]);
+    }, [mode, board, current.quick, filters, dates, teamId, assignee, query]);
 
-    // Summary counts for the chips and the overview tiles.
+    // Summary counts for the chips and the overview tiles (same date filter as the list).
     useEffect(() => {
         const controller = new AbortController();
-        const sumQuery = mode === "team" ? { scope: "all", teamId } : { scope: filters.scope || "mine" };
+        const dateQ = { dueFrom: dates.dueFrom, dueTo: dates.dueTo, noDue: dates.noDue };
+        const sumQuery = mode === "team" ? { scope: "all", teamId, ...dateQ } : { scope: filters.scope || "mine", ...dateQ };
         getTaskSummary(sumQuery, { signal: controller.signal })
             .then(setSummary)
             .catch(() => {});
         return () => controller.abort();
-    }, [mode, teamId, filters.scope, reloadKey]);
+    }, [mode, teamId, filters.scope, dates, reloadKey]);
 
     const load = useCallback(
         async (nextPage = 1) => {
@@ -172,7 +227,7 @@ const TaskListScreen = ({ access, basePath }) => {
             else setLoadingMore(true);
             setError(null);
             try {
-                const data = await listTasks({ ...baseQuery, page: nextPage, per_page: PER_PAGE });
+                const data = await listTasks({ ...baseQuery, page: nextPage, per_page: board ? BOARD_PAGE : PER_PAGE });
                 if (run !== seq.current) return;
                 const list = Array.isArray(data?.items) ? data.items : [];
                 setItems((prev) => (nextPage === 1 ? list : [...prev, ...list.filter((t) => !prev.some((p) => p._id === t._id))]));
@@ -188,7 +243,7 @@ const TaskListScreen = ({ access, basePath }) => {
                 }
             }
         },
-        [baseQuery]
+        [baseQuery, board]
     );
 
     useEffect(() => {
@@ -204,8 +259,31 @@ const TaskListScreen = ({ access, basePath }) => {
         notifications?.refresh();
     };
 
-    const filtered = Boolean(query || filters.status || filters.priority || (mode === "mine" && filters.scope !== "mine") || assignee);
-    const activeFilterCount = [filters.status, filters.priority, filters.sort, mode === "mine" && filters.scope !== "mine" ? "x" : ""].filter(Boolean).length;
+    // Board move: optimistic, rolled back (with a message) when the server refuses.
+    const commitMove = async (task, col, reason) => {
+        const before = items;
+        setItems((list) => list.map((t) => (t._id === task._id ? { ...t, status: col.status } : t)));
+        try {
+            const saved = await setTaskStatus(task._id, col.status, reason);
+            if (saved?._id) setItems((list) => list.map((t) => (t._id === saved._id ? saved : t)));
+            showToast(CLOSED_STATUSES.includes(task.status) && col.key !== "done" ? "Task reopened" : `Moved to ${col.label}`);
+            getTaskSummary(mode === "team" ? { scope: "all", teamId } : { scope: filters.scope || "mine" })
+                .then(setSummary)
+                .catch(() => {});
+        } catch (err) {
+            setItems(before);
+            showToast(friendlyMessage(err), "danger");
+            throw err;
+        }
+    };
+    const onMove = (task, col) => {
+        if (moveNeedsReason(task, col)) setReasonFor({ task, col });
+        else commitMove(task, col).catch(() => {});
+    };
+
+    const dateLabel = dateFilterLabel(filters.date, filters.from, filters.to);
+    const filtered = Boolean(query || filters.status || filters.priority || filters.date || (mode === "mine" && filters.scope !== "mine") || assignee);
+    const activeFilterCount = [filters.status, filters.priority, filters.sort, filters.date, mode === "mine" && filters.scope !== "mine" ? "x" : ""].filter(Boolean).length;
     const empty = emptyText(current.key, filtered);
     const countFor = (s) => (s.count && summary && Number(summary[s.count]) ? Number(summary[s.count]) : 0);
     const clearAll = () => {
@@ -217,15 +295,28 @@ const TaskListScreen = ({ access, basePath }) => {
     const onCreated = (data) => {
         setNewOpen(false);
         const created = data?.createdTasks?.length || 1;
-        showToast(created > 1 ? `${created} tasks created` : `Task${data?.number ? ` #${data.number}` : ""} created`);
+        showToast(created > 1 ? `${created} tasks created` : "Task created");
         refreshAll();
     };
 
-    const subtitle = mode === "team" ? (teams.find((t) => t._id === teamId)?.name || "Team") : SCOPES.find((s) => s.value === filters.scope)?.label === "Mine" ? "My tasks" : SCOPES.find((s) => s.value === filters.scope)?.label;
+    const scopeLabel = SCOPES.find((s) => s.value === filters.scope)?.label;
+    const subtitle = mode === "team" ? teams.find((t) => t._id === teamId)?.name || "Team" : scopeLabel === "Mine" ? "My tasks" : scopeLabel;
+    const statusLabelOf = (v) => FILTER_STATUSES.find((s) => s.value === v)?.label;
+    const customInvalid = Boolean(draftFilters.date === "custom" && draftFilters.from && draftFilters.to && draftFilters.from > draftFilters.to);
+    const removable = (label, onClear, icon) => (
+        <Badge variant="light" color="gold" leftSection={icon ? <Icon name={icon} size={12} /> : null} rightSection={<CloseButton size="xs" aria-label={`Clear ${label}`} onClick={onClear} />}>
+            {label}
+        </Badge>
+    );
 
     return (
         <div className="page">
             <TopBar title="Tasks" subtitle={subtitle}>
+                <Tooltip label={board ? "List view" : "Board view"}>
+                    <ActionIcon color="dark" variant="subtle" onClick={() => switchLayout(board ? "list" : "board")} aria-label={board ? "Show as list" : "Show as board"}>
+                        <Icon name={board ? "list" : "board"} size={19} />
+                    </ActionIcon>
+                </Tooltip>
                 <ActionIcon
                     color={searchOpen ? "gold" : "dark"}
                     variant={searchOpen ? "light" : "subtle"}
@@ -258,7 +349,7 @@ const TaskListScreen = ({ access, basePath }) => {
                         ref={searchRef}
                         type="search"
                         aria-label="Search tasks"
-                        placeholder="Search by title or #number"
+                        placeholder="Search tasks"
                         leftSection={<Icon name="search" size={15} />}
                         rightSection={q ? <CloseButton size="sm" aria-label="Clear search" onClick={() => setQ("")} /> : null}
                         value={q}
@@ -278,26 +369,28 @@ const TaskListScreen = ({ access, basePath }) => {
                         mb={8}
                     />
                 ) : null}
-                <ScrollArea type="never" offsetScrollbars={false}>
-                    <Group gap={6} wrap="nowrap" role="tablist" aria-label="Task lists" className="tk-chips">
-                        {segments.map((s) => {
-                            const count = countFor(s);
-                            const active = current.key === s.key;
-                            return (
-                                <UnstyledButton
-                                    key={s.key}
-                                    role="tab"
-                                    aria-selected={active}
-                                    className={`tk-chip ${active ? "tk-chip--active" : ""} ${s.alert && count && !active ? "tk-chip--alert" : ""}`}
-                                    onClick={() => setParam({ seg: s.key, assignee: null })}
-                                >
-                                    {s.label}
-                                    {count ? <span className="tk-chip__count">{count > 99 ? "99+" : count}</span> : null}
-                                </UnstyledButton>
-                            );
-                        })}
-                    </Group>
-                </ScrollArea>
+                {!board ? (
+                    <ScrollArea type="never" offsetScrollbars={false}>
+                        <Group gap={6} wrap="nowrap" role="tablist" aria-label="Task lists" className="tk-chips">
+                            {segments.map((s) => {
+                                const count = countFor(s);
+                                const active = current.key === s.key;
+                                return (
+                                    <UnstyledButton
+                                        key={s.key}
+                                        role="tab"
+                                        aria-selected={active}
+                                        className={`tk-chip ${active ? "tk-chip--active" : ""} ${s.alert && count && !active ? "tk-chip--alert" : ""}`}
+                                        onClick={() => setParam({ seg: s.key, assignee: null })}
+                                    >
+                                        {s.label}
+                                        {count ? <span className="tk-chip__count">{count > 99 ? "99+" : count}</span> : null}
+                                    </UnstyledButton>
+                                );
+                            })}
+                        </Group>
+                    </ScrollArea>
+                ) : null}
                 {mode === "team" && teams.length > 1 ? (
                     <Select
                         mt={8}
@@ -313,18 +406,19 @@ const TaskListScreen = ({ access, basePath }) => {
                 ) : null}
             </div>
 
-            <div className="page__body tk-body">
+            <div className={`page__body tk-body ${board ? "tk-body--board" : ""}`}>
                 <LiveToast toast={toast} onClose={clearToast} />
 
-                {assignee && mode === "team" ? (
+                {(assignee && mode === "team") || dateLabel || filters.status || filters.priority ? (
                     <Group gap={6}>
-                        <Badge variant="outline" color="gold" rightSection={<CloseButton size="xs" aria-label="Clear person filter" onClick={() => setParam({ assignee: null })} />}>
-                            One person's tasks
-                        </Badge>
+                        {assignee && mode === "team" ? removable("One person's tasks", () => setParam({ assignee: null })) : null}
+                        {dateLabel ? removable(dateLabel, () => setFilters({ ...filters, date: "", from: "", to: "" }), "calendar") : null}
+                        {filters.status ? removable(statusLabelOf(filters.status), () => setFilters({ ...filters, status: "" })) : null}
+                        {filters.priority ? removable(`${PRIORITY_LABELS[filters.priority]} priority`, () => setFilters({ ...filters, priority: "" })) : null}
                     </Group>
                 ) : null}
 
-                {!showList ? (
+                {showOverview ? (
                     <TeamOverview
                         summary={summary}
                         teamId={teamId}
@@ -333,7 +427,7 @@ const TaskListScreen = ({ access, basePath }) => {
                         onOpenPerson={(id) => setParam({ seg: "open", assignee: id })}
                     />
                 ) : (
-                    <section aria-label={`${current.label} tasks`} aria-busy={loading}>
+                    <section aria-label={board ? "Task board" : `${current.label} tasks`} aria-busy={loading}>
                         {error ? (
                             <Alert color="red" icon={<Icon name="alert" size={16} />} mb="sm">
                                 <Text size="sm">{friendlyMessage(error)}</Text>
@@ -345,49 +439,62 @@ const TaskListScreen = ({ access, basePath }) => {
                             </Alert>
                         ) : null}
 
-                        {loading ? (
-                            <Stack gap="xs">
-                                <TaskCardSkeleton />
-                                <TaskCardSkeleton />
-                                <TaskCardSkeleton />
-                                <span className="sr-only" role="status">
-                                    Loading tasks…
-                                </span>
-                            </Stack>
-                        ) : null}
+                        {board ? (
+                            <>
+                                <TaskBoard items={items} loading={loading} basePath={basePath} showAssignees={mode === "team" || filters.scope !== "mine"} onMove={onMove} />
+                                {!loading && total > items.length ? (
+                                    <Text size="xs" c="dimmed" ta="center" mt="xs">
+                                        Showing the {items.length} most recently active of {total} tasks. Use filters to narrow the board.
+                                    </Text>
+                                ) : null}
+                            </>
+                        ) : (
+                            <>
+                                {loading ? (
+                                    <Stack gap="xs">
+                                        <TaskCardSkeleton />
+                                        <TaskCardSkeleton />
+                                        <TaskCardSkeleton />
+                                        <span className="sr-only" role="status">
+                                            Loading tasks…
+                                        </span>
+                                    </Stack>
+                                ) : null}
 
-                        {!loading && !error && !items.length ? (
-                            <Stack align="center" gap={6} className="tk-empty">
-                                <ThemeIcon size={52} radius="xl" variant="light" color="gold">
-                                    <Icon name={empty.icon} size={26} />
-                                </ThemeIcon>
-                                <Text fw={600} mt={4}>
-                                    {empty.title}
-                                </Text>
-                                <Text size="sm" c="dimmed" ta="center" maw={280}>
-                                    {empty.body}
-                                </Text>
-                                {filtered ? (
-                                    <Button variant="subtle" size="xs" mt={4} onClick={clearAll}>
-                                        Clear filters
+                                {!loading && !error && !items.length ? (
+                                    <Stack align="center" gap={6} className="tk-empty">
+                                        <ThemeIcon size={52} radius="xl" variant="light" color="gold">
+                                            <Icon name={empty.icon} size={26} />
+                                        </ThemeIcon>
+                                        <Text fw={600} mt={4}>
+                                            {empty.title}
+                                        </Text>
+                                        <Text size="sm" c="dimmed" ta="center" maw={280}>
+                                            {empty.body}
+                                        </Text>
+                                        {filtered ? (
+                                            <Button variant="subtle" size="xs" mt={4} onClick={clearAll}>
+                                                Clear filters
+                                            </Button>
+                                        ) : null}
+                                    </Stack>
+                                ) : null}
+
+                                {!loading && items.length ? (
+                                    <Stack gap="xs">
+                                        {items.map((t) => (
+                                            <TaskCard key={t._id} task={t} to={`${basePath}/${encodeURIComponent(t._id)}`} showAssignees={mode === "team" || filters.scope !== "mine"} />
+                                        ))}
+                                    </Stack>
+                                ) : null}
+
+                                {!loading && items.length < total ? (
+                                    <Button variant="subtle" fullWidth mt="sm" onClick={() => load(page + 1)} loading={loadingMore}>
+                                        Load more ({total - items.length})
                                     </Button>
                                 ) : null}
-                            </Stack>
-                        ) : null}
-
-                        {!loading && items.length ? (
-                            <Stack gap="xs">
-                                {items.map((t) => (
-                                    <TaskCard key={t._id} task={t} to={`${basePath}/${encodeURIComponent(t._id)}`} showAssignees={mode === "team" || filters.scope !== "mine"} />
-                                ))}
-                            </Stack>
-                        ) : null}
-
-                        {!loading && items.length < total ? (
-                            <Button variant="subtle" fullWidth mt="sm" onClick={() => load(page + 1)} loading={loadingMore}>
-                                Load more ({total - items.length})
-                            </Button>
-                        ) : null}
+                            </>
+                        )}
                     </section>
                 )}
                 <div className="tk-fab-spacer" aria-hidden="true" />
@@ -401,7 +508,8 @@ const TaskListScreen = ({ access, basePath }) => {
 
             <Sheet
                 open={filtersOpen}
-                title="Filter tasks"
+                title="Filters"
+                alwaysBottom
                 onClose={() => setFiltersOpen(false)}
                 footer={
                     <Group grow>
@@ -409,8 +517,10 @@ const TaskListScreen = ({ access, basePath }) => {
                             Reset
                         </Button>
                         <Button
+                            disabled={customInvalid}
                             onClick={() => {
-                                setFilters(draftFilters);
+                                const empty = draftFilters.date === "custom" && !draftFilters.from && !draftFilters.to;
+                                setFilters(empty ? { ...draftFilters, date: "" } : draftFilters);
                                 setFiltersOpen(false);
                             }}
                         >
@@ -419,49 +529,69 @@ const TaskListScreen = ({ access, basePath }) => {
                     </Group>
                 }
             >
-                <Stack gap="md">
+                <Stack gap="lg">
                     {mode === "mine" ? (
-                        <div>
-                            <Text size="xs" fw={600} c="dimmed" mb={6}>
-                                SHOW
-                            </Text>
-                            <SegmentedControl
-                                aria-label="Show"
-                                value={draftFilters.scope}
-                                data={SCOPES}
-                                onChange={(scope) => setDraftFilters({ ...draftFilters, scope })}
-                                size="xs"
-                            />
-                        </div>
+                        <FilterGroup label="Show">
+                            <ChipRow value={draftFilters.scope} onChange={(scope) => setDraftFilters({ ...draftFilters, scope })} options={SCOPES} />
+                        </FilterGroup>
                     ) : null}
-                    <Select
-                        label="Status"
-                        data={[{ value: "any", label: "Any status" }, ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))]}
-                        value={draftFilters.status || "any"}
-                        onChange={(v) => setDraftFilters({ ...draftFilters, status: v && v !== "any" ? v : "" })}
-                        allowDeselect={false}
-                    />
-                    <div>
-                        <Text size="xs" fw={600} c="dimmed" mb={6}>
-                            PRIORITY
-                        </Text>
-                        <SegmentedControl
-                            aria-label="Priority"
-                            value={draftFilters.priority || "any"}
-                            data={[{ value: "any", label: "Any" }, ...Object.entries(PRIORITY_LABELS).map(([value, label]) => ({ value, label }))]}
-                            onChange={(priority) => setDraftFilters({ ...draftFilters, priority: priority === "any" ? "" : priority })}
-                            size="xs"
+
+                    <FilterGroup label="Due date">
+                        <ChipRow value={draftFilters.date} onChange={(date) => setDraftFilters({ ...draftFilters, date })} options={DATE_PRESETS} />
+                        <Collapse in={draftFilters.date === "custom"} transitionDuration={150}>
+                            <SimpleGrid cols={2} spacing="xs" mt="sm">
+                                <TextInput
+                                    type="date"
+                                    label="From"
+                                    size="sm"
+                                    leftSection={<Icon name="calendar" size={14} />}
+                                    value={draftFilters.from}
+                                    max={draftFilters.to || undefined}
+                                    onChange={(e) => setDraftFilters({ ...draftFilters, from: e.target.value })}
+                                />
+                                <TextInput
+                                    type="date"
+                                    label="To"
+                                    size="sm"
+                                    leftSection={<Icon name="calendar" size={14} />}
+                                    value={draftFilters.to}
+                                    min={draftFilters.from || undefined}
+                                    onChange={(e) => setDraftFilters({ ...draftFilters, to: e.target.value })}
+                                    error={customInvalid ? "Ends before it starts" : null}
+                                />
+                            </SimpleGrid>
+                        </Collapse>
+                    </FilterGroup>
+
+                    <FilterGroup label="Status">
+                        <ChipRow value={draftFilters.status} onChange={(status) => setDraftFilters({ ...draftFilters, status })} options={[{ value: "", label: "Any" }, ...FILTER_STATUSES]} />
+                    </FilterGroup>
+
+                    <FilterGroup label="Priority">
+                        <ChipRow
+                            value={draftFilters.priority}
+                            onChange={(priority) => setDraftFilters({ ...draftFilters, priority })}
+                            options={[{ value: "", label: "Any" }, ...Object.entries(PRIORITY_LABELS).map(([value, label]) => ({ value, label }))]}
                         />
-                    </div>
-                    <Select
-                        label="Sort by"
-                        data={SORTS}
-                        value={draftFilters.sort || "rec"}
-                        onChange={(v) => setDraftFilters({ ...draftFilters, sort: v && v !== "rec" ? v : "" })}
-                        allowDeselect={false}
-                    />
+                    </FilterGroup>
+
+                    <FilterGroup label="Sort by">
+                        <ChipRow value={draftFilters.sort} onChange={(sort) => setDraftFilters({ ...draftFilters, sort })} options={SORTS} />
+                    </FilterGroup>
                 </Stack>
             </Sheet>
+
+            <TextSheet
+                open={Boolean(reasonFor)}
+                title={reasonFor?.col.status === "blocked" ? "Mark blocked" : "Reopen task"}
+                label={reasonFor?.col.status === "blocked" ? "What is blocking it?" : "Why reopen it?"}
+                submitLabel={reasonFor?.col.status === "blocked" ? "Mark blocked" : "Reopen"}
+                onClose={() => setReasonFor(null)}
+                onSubmit={async (reason) => {
+                    await commitMove(reasonFor.task, reasonFor.col, reason);
+                    setReasonFor(null);
+                }}
+            />
 
             <NewTaskSheet open={newOpen} access={access} onClose={() => setNewOpen(false)} onCreated={onCreated} />
         </div>
