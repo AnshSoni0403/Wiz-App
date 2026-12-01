@@ -765,3 +765,26 @@ a.media-card:hover {
     min-width: 0;
     flex: 1;
 }
+
+/* Composer sits close to the tab bar: the tab bar already pads for the phone's home indicator. */
+.chat-footer {
+    padding: 4px 10px 6px;
+}
+.composer__box {
+    padding: 8px 8px 6px 14px;
+    gap: 0;
+}
+.composer__tools {
+    min-height: 32px;
+}
+@media (max-width: 767px) {
+    /* Keyboard open: the tab bar hides, so the footer pads for the home indicator itself. */
+    .app:has(.page--chat .composer__input textarea:focus) .chat-footer {
+        padding-bottom: calc(6px + var(--safe-bottom, 0px));
+    }
+}
+@media (min-width: 768px) {
+    .chat-footer {
+        padding: 4px 20px 14px;
+    }
+}

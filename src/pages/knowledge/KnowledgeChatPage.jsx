@@ -398,7 +398,7 @@ const KnowledgeChatPage = () => {
                     ) : null}
 
                     {empty ? (
-                        <Welcome name={name} onSuggestion={aiOff ? null : (text) => send(text)} />
+                        <Welcome name={name} />
                     ) : null}
 
                     {messages.map((m) =>
