@@ -1770,3 +1770,76 @@
 .tk-bcard__title:hover {
     text-decoration: underline;
 }
+
+/* Kanban on phones: sticky column switcher + one full-width column */
+.tk-pboard__tabs {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 12px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--border) 55%, var(--canvas));
+    box-shadow: 0 6px 14px -10px rgba(20, 16, 8, 0.35);
+}
+.tk-pboard__tab {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 5px;
+    align-items: center;
+    padding: 7px 8px 6px;
+    border-radius: 10px;
+    min-height: 48px;
+    color: var(--mantine-color-dimmed);
+    transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+.tk-pboard__tab .tk-dot {
+    grid-row: 1;
+    width: 8px;
+    height: 8px;
+}
+.tk-pboard__count {
+    grid-row: 1;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--mantine-color-text);
+    font-variant-numeric: tabular-nums;
+}
+.tk-pboard__label {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tk-pboard__tab--on {
+    background: var(--surface);
+    color: var(--mantine-color-text);
+    box-shadow: 0 1px 3px rgba(20, 16, 8, 0.12);
+}
+.tk-pboard__col {
+    min-height: 50dvh;
+    touch-action: pan-y;
+}
+.tk-pboard__col .tk-col__empty {
+    padding: 36px 12px;
+    font-size: 13px;
+}
+.tk-bcard--phone {
+    cursor: default;
+    border-radius: 14px;
+}
+.tk-bcard--phone .tk-bcard__title {
+    font-size: 15px;
+}
+.tk-pboard__pager {
+    padding-bottom: 4px;
+}
