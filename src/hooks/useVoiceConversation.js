@@ -20,6 +20,14 @@ const CUE_AGAIN = "Still working on it. Thanks for your patience.";
 
 const getRecognition = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
+/*
+ * Android Chrome: the speech recogniser needs the microphone to itself. If our own getUserMedia stream (the level
+ * meter) is still open, recognition hears nothing and ends with no result. Its `continuous` mode also repeats
+ * earlier words in later results. So on Android we only use getUserMedia to ask for permission, release it at once,
+ * fake the meter from speech events, and listen one phrase at a time.
+ */
+const isAndroid = () => /Android/i.test(navigator.userAgent || "");
+
 export const voiceSupported = () => Boolean(getRecognition());
 
 /** Reply text as it should be read aloud: no code blocks, links, URLs or markdown marks. */
@@ -137,6 +145,16 @@ const startMeter = (s, levelRef) => {
     }
 };
 
+/** Meter without a mic stream (Android): speech events bump the level, this loop lets it fade. */
+const startSoftMeter = (s, levelRef) => {
+    const tick = () => {
+        if (!s.active) return;
+        levelRef.current *= 0.9;
+        s.frame = window.requestAnimationFrame(tick);
+    };
+    tick();
+};
+
 const stopMeter = (s) => {
     window.cancelAnimationFrame(s.frame);
     s.stream?.getTracks().forEach((track) => track.stop());
@@ -171,6 +189,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
                 rec.onresult = null;
                 rec.onerror = null;
                 rec.onend = null;
+                rec.onspeechstart = null;
                 try {
                     rec.abort();
                 } catch {
@@ -235,18 +254,28 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         s.final = "";
         s.interim = "";
         rec.lang = navigator.language || "en-US";
-        rec.continuous = true;
+        rec.continuous = !s.android;
         rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        if (s.android) {
+            rec.onspeechstart = () => {
+                if (sessionRef.current === s) levelRef.current = Math.max(levelRef.current, 0.5);
+            };
+        }
         rec.onresult = (event) => {
             if (sessionRef.current !== s) return;
+            // Rebuilt from the whole list each time, so a browser re-sending earlier results can't duplicate words.
+            let final = "";
             let interim = "";
-            for (let i = event.resultIndex; i < event.results.length; i += 1) {
+            for (let i = 0; i < event.results.length; i += 1) {
                 const result = event.results[i];
-                if (result.isFinal) s.final = `${s.final} ${result[0].transcript}`.trim();
-                else interim += result[0].transcript;
+                if (result.isFinal) final = `${final} ${result[0].transcript}`;
+                else interim = `${interim} ${result[0].transcript}`;
             }
+            s.final = final.trim();
             s.interim = interim.trim();
             s.restarts = 0;
+            if (s.android) levelRef.current = Math.max(levelRef.current, 0.65);
             setCaption(heard(s));
             window.clearTimeout(s.noSpeechTimer);
             window.clearTimeout(s.silenceTimer);
@@ -367,6 +396,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
             stream: null,
             audioCtx: null,
             frame: 0,
+            android: isAndroid(),
         };
         sessionRef.current = s;
         setNotice("");
@@ -386,7 +416,14 @@ export default function useVoiceConversation({ onSend, onDraft }) {
             stopMeter(s);
             return;
         }
-        startMeter(s, levelRef);
+        if (s.android) {
+            // Permission granted; give the mic back so the recogniser can use it.
+            s.stream.getTracks().forEach((track) => track.stop());
+            s.stream = null;
+            startSoftMeter(s, levelRef);
+        } else {
+            startMeter(s, levelRef);
+        }
         listen(s);
     };
 
