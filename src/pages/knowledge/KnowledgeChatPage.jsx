@@ -2,8 +2,7 @@ import { ActionIcon, Alert, Button, Group, Skeleton, Stack, Tooltip } from "@man
 import { IconAlertTriangle, IconArrowDown, IconEdit, IconInfoCircle, IconMenu2 } from "@tabler/icons-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-// Voice input is switched off for now (see the Composer below).
-// import VoiceOrb from "../../components/knowledge/VoiceOrb";
+import VoiceOrb from "../../components/knowledge/VoiceOrb";
 import Composer from "../../components/knowledge/Composer";
 import HistoryDrawer from "../../components/knowledge/HistoryDrawer";
 import Welcome from "../../components/knowledge/Welcome";
@@ -441,16 +440,16 @@ const KnowledgeChatPage = () => {
                     }}
                     busy={sending}
                     disabled={loadingConversation}
-                    // Voice input is switched off for now; restore this prop to bring the mic back.
-                    // voiceControl={
-                    //     <VoiceOrb
-                    //         ref={voiceRef}
-                    //         onSend={send}
-                    //         onDraft={(text) => composerRef.current?.setVoiceDraft(text)}
-                    //         busy={sending}
-                    //         disabled={loadingConversation || aiOff}
-                    //     />
-                    // }
+                    voiceControl={
+                        <VoiceOrb
+                            ref={voiceRef}
+                            onSend={send}
+                            onDraft={(text) => composerRef.current?.setVoiceDraft(text)}
+                            onKeyboard={() => composerRef.current?.focus()}
+                            busy={sending}
+                            disabled={loadingConversation || aiOff}
+                        />
+                    }
                 />
             </div>
 

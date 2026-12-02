@@ -62,7 +62,11 @@ const Composer = forwardRef(({ onSend, disabled = false, busy = false, voiceCont
                     onKeyDown={onKeyDown}
                 />
                 <div className="composer__actions">
-                    <div className="composer__tools">{voiceControl}</div>
+                    <div className="composer__tools" />
+                    {/* ChatGPT-style: the voice orb sits where Send is while the box is empty; typing brings Send back. */}
+                    {voiceControl && !trimmed && !busy ? (
+                        voiceControl
+                    ) : (
                     <Tooltip label={busy ? "Wizz is replying" : "Send"} disabled={!canSend && !busy}>
                         <ActionIcon
                             type="submit"
@@ -78,6 +82,7 @@ const Composer = forwardRef(({ onSend, disabled = false, busy = false, voiceCont
                             {busy ? <Loader size={15} color="white" /> : <IconArrowUp size={18} stroke={2.4} />}
                         </ActionIcon>
                     </Tooltip>
+                    )}
                 </div>
             </div>
             {remaining <= 500 ? (

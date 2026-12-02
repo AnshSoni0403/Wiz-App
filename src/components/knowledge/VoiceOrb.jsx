@@ -1,25 +1,29 @@
-import { ActionIcon } from "@mantine/core";
-import { IconWaveSine } from "@tabler/icons-react";
-import { forwardRef, useImperativeHandle, useState } from "react";
+import { Tooltip, UnstyledButton } from "@mantine/core";
+import { forwardRef, useCallback, useImperativeHandle, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import useVoiceConversation from "../../hooks/useVoiceConversation";
-import VoiceSheet from "./VoiceSheet";
+import useVoiceConversation, { voiceSupported } from "../../hooks/useVoiceConversation";
+import SiriOrb from "./SiriOrb";
+import VoiceDock from "./VoiceDock";
 import "../../styles/voice.css";
 
 /**
- * Composer voice button. Opens the full-screen voice conversation (VoiceSheet); the conversation
- * itself lives in useVoiceConversation. Parent-facing API: `reset()` ends any open conversation.
+ * Composer voice button: a small animated Siri-style orb. Tapping it opens the compact voice panel at the bottom
+ * of the screen (VoiceDock) and starts listening; the conversation itself lives in useVoiceConversation.
+ * Parent-facing API: `reset()` ends any open conversation. Hidden where the browser has no speech recognition.
  */
-const VoiceOrb = forwardRef(({ onSend, onDraft, disabled, busy }, ref) => {
+const VoiceOrb = forwardRef(({ onSend, onDraft, onKeyboard, disabled, busy }, ref) => {
     const [open, setOpen] = useState(false);
     const voice = useVoiceConversation({ onSend, onDraft });
+    // The hook returns a fresh object each render; read it through a ref so `close` stays stable.
+    const voiceRef = useRef(voice);
+    voiceRef.current = voice;
 
-    const close = () => {
-        voice.stop();
+    const close = useCallback(() => {
+        voiceRef.current.stop();
         setOpen(false);
-    };
+    }, []);
 
-    const openSheet = () => {
+    const openDock = () => {
         setOpen(true);
         void voice.start();
     };
@@ -29,35 +33,35 @@ const VoiceOrb = forwardRef(({ onSend, onDraft, disabled, busy }, ref) => {
         else voice.interrupt();
     };
 
-    useImperativeHandle(ref, () => ({ reset: close }));
+    useImperativeHandle(ref, () => ({ reset: close }), [close]);
+
+    if (!voiceSupported()) return null;
 
     return (
-        <div className="voice-control">
-            <ActionIcon
-                type="button"
-                variant="transparent"
-                className="voice-orb"
-                aria-label="Start voice conversation"
-                title="Start voice conversation"
-                onClick={openSheet}
-                disabled={disabled || busy}
-            >
-                <IconWaveSine size={24} stroke={2} aria-hidden="true" />
-            </ActionIcon>
+        <>
+            <Tooltip label="Talk to Wizz" withArrow>
+                <UnstyledButton type="button" className="voice-launch" aria-label="Talk to Wizz" onClick={openDock} disabled={disabled || busy}>
+                    <SiriOrb size={34} phase="idle" />
+                </UnstyledButton>
+            </Tooltip>
             {open
                 ? createPortal(
-                    <VoiceSheet
-                        phase={voice.phase}
-                        caption={voice.caption}
-                        notice={voice.notice}
-                        levelRef={voice.levelRef}
-                        onOrb={onOrb}
-                        onClose={close}
-                    />,
-                    document.body
-                )
+                      <VoiceDock
+                          phase={voice.phase}
+                          caption={voice.caption}
+                          notice={voice.notice}
+                          levelRef={voice.levelRef}
+                          onOrb={onOrb}
+                          onClose={close}
+                          onKeyboard={() => {
+                              close();
+                              onKeyboard?.();
+                          }}
+                      />,
+                      document.body
+                  )
                 : null}
-        </div>
+        </>
     );
 });
 
