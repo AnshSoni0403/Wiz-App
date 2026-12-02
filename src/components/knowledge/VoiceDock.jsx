@@ -15,7 +15,7 @@ const ORB_LABEL = {
     speaking: "Interrupt Wizz",
 };
 const HINT = {
-    idle: "",
+    idle: "Mic is off — tap the orb to ask something else",
     listening: "Pause when you're done, or tap the orb to send",
     thinking: "",
     speaking: "Tap the orb to interrupt",

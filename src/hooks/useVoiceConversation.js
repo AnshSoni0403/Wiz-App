@@ -320,7 +320,66 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         s.noSpeechTimer = window.setTimeout(() => s.recognition?.stop(), NO_SPEECH_MS);
     };
 
-    /** Reads the full text of the last shortened reply, then listens again. */
+    /** Lets go of the microphone (stream, meter, any recogniser) but keeps the session, its caption and "read more". */
+    const releaseMic = (s) => {
+        const rec = s.recognition;
+        s.recognition = null;
+        if (rec) {
+            rec.onresult = null;
+            rec.onerror = null;
+            rec.onend = null;
+            rec.onspeechstart = null;
+            try {
+                rec.abort();
+            } catch {
+                // Already stopped.
+            }
+        }
+        window.clearTimeout(s.silenceTimer);
+        window.clearTimeout(s.noSpeechTimer);
+        s.active = false;
+        stopMeter(s);
+        s.stream = null;
+        s.audioCtx = null;
+        levelRef.current = 0;
+    };
+
+    /** After Wizz has answered: mic stays off until the orb is tapped again. */
+    const rest = (s) => {
+        if (sessionRef.current !== s) return;
+        releaseMic(s);
+        go(s, "idle");
+    };
+
+    /** Opens the mic (permission, level meter) and starts listening. Must start from a tap. */
+    const openMic = async (s) => {
+        s.active = true;
+        try {
+            s.stream = await navigator.mediaDevices.getUserMedia({
+                audio: { echoCancellation: true, noiseSuppression: true },
+            });
+        } catch {
+            if (sessionRef.current === s) {
+                finish("Microphone access is blocked. Allow it in your browser settings, or type your message.");
+            }
+            return;
+        }
+        if (sessionRef.current !== s) {
+            stopMeter(s);
+            return;
+        }
+        if (s.android) {
+            // Permission granted; give the mic back so the recogniser can use it.
+            s.stream.getTracks().forEach((track) => track.stop());
+            s.stream = null;
+            startSoftMeter(s, levelRef);
+        } else {
+            startMeter(s, levelRef);
+        }
+        listen(s);
+    };
+
+    /** Reads the full text of the last shortened reply, then rests (mic off). */
     const readFull = (s) => {
         const full = s.fullText;
         if (!full) return false;
@@ -328,16 +387,13 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         setCanReadMore(false);
         go(s, "speaking");
         setCaption(full);
-        speak(s, toSentences(full), () => {
-            if (sessionRef.current === s) listen(s);
-        });
+        speak(s, toSentences(full), () => rest(s));
         return true;
     };
 
     const submit = (s, text) => {
-        window.clearTimeout(s.silenceTimer);
-        window.clearTimeout(s.noSpeechTimer);
-        s.recognition = null;
+        // The turn is over: release the mic now so it isn't held while Wizz thinks and speaks.
+        releaseMic(s);
         s.restarts = 0;
         // "Read more" after a shortened answer reads the rest; nothing is sent to Wizz.
         if (isReadMore(text) && readFull(s)) return;
@@ -371,15 +427,23 @@ export default function useVoiceConversation({ onSend, onDraft }) {
             setCanReadMore(shortened);
             go(s, "speaking");
             setCaption(spoken);
-            speak(s, toSentences(spoken), () => {
-                if (sessionRef.current === s) listen(s);
-            });
+            speak(s, toSentences(spoken), () => rest(s));
         };
         void answer();
     };
 
     const start = async () => {
-        if (sessionRef.current) return;
+        const current = sessionRef.current;
+        if (current) {
+            // Resting after an answer (mic off): this tap reopens the mic for the next question.
+            if (current.phase !== "idle") return;
+            unlockSpeech();
+            window.speechSynthesis?.cancel();
+            current.speechId += 1;
+            setNotice("");
+            await openMic(current);
+            return;
+        }
         if (!getRecognition()) {
             setNotice("Voice isn't supported in this browser. Type your message instead.");
             return;
@@ -402,29 +466,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         setNotice("");
         setCaption("");
         setPhase("idle");
-        try {
-            s.stream = await navigator.mediaDevices.getUserMedia({
-                audio: { echoCancellation: true, noiseSuppression: true },
-            });
-        } catch {
-            if (sessionRef.current === s) {
-                finish("Microphone access is blocked. Allow it in your browser settings, or type your message.");
-            }
-            return;
-        }
-        if (sessionRef.current !== s) {
-            stopMeter(s);
-            return;
-        }
-        if (s.android) {
-            // Permission granted; give the mic back so the recogniser can use it.
-            s.stream.getTracks().forEach((track) => track.stop());
-            s.stream = null;
-            startSoftMeter(s, levelRef);
-        } else {
-            startMeter(s, levelRef);
-        }
-        listen(s);
+        await openMic(s);
     };
 
     /** Tap while Wizz speaks: cut in and listen. Tap while listening: send what was said now. */
@@ -434,7 +476,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         if (s.phase === "speaking") {
             s.speechId += 1; // the cancelled utterance's callbacks are ignored by the id check
             window.speechSynthesis?.cancel();
-            listen(s);
+            void openMic(s);
         } else if (s.phase === "listening") {
             s.recognition?.stop();
         }
@@ -444,18 +486,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
     const readMore = () => {
         const s = sessionRef.current;
         if (!s || !s.fullText) return;
-        if (s.recognition) {
-            const rec = s.recognition;
-            s.recognition = null;
-            rec.onresult = null;
-            rec.onerror = null;
-            rec.onend = null;
-            try {
-                rec.abort();
-            } catch {
-                // Already stopped.
-            }
-        }
+        releaseMic(s);
         clearTimers(s);
         readFull(s);
     };

@@ -461,6 +461,22 @@ a.media-card:hover {
     flex-shrink: 0;
 }
 
+/* Ready to send: brand gold with a white arrow (the default "dark" fill drew a dark arrow on a dark circle). */
+.composer__send:not([data-disabled]) {
+    background: var(--brand);
+    color: #fff;
+    box-shadow: 0 3px 10px -3px rgba(var(--brand-rgb), 0.55);
+}
+
+.composer__send:not([data-disabled]):hover {
+    background: var(--brand-hover);
+}
+
+.composer__send svg {
+    color: #fff;
+    stroke: currentColor;
+}
+
 .composer__count {
     margin-top: 4px;
     padding-right: 10px;
