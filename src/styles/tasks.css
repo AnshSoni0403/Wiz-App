@@ -2057,3 +2057,322 @@
     color: var(--mantine-color-dimmed);
     padding-left: 4px;
 }
+
+/* ==========================================================================
+   Tasks — native-app layout: brand band, rounded sheet, sliding sub-tabs
+   ========================================================================== */
+.tk-app {
+    background: var(--surface);
+}
+.tk-band {
+    position: relative;
+    padding: calc(10px + var(--safe-top, 0px)) 14px 30px;
+    color: #fff;
+    background:
+        radial-gradient(120% 140% at 0% 0%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 55%),
+        linear-gradient(135deg, #a8843f 0%, #8f6b2f 55%, #6f5222 100%);
+}
+.tk-band__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 980px;
+    margin: 0 auto;
+}
+.tk-band__avatar {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.4);
+}
+.tk-band__titles {
+    flex: 1;
+    min-width: 0;
+}
+.tk-band__title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+}
+.tk-band__subtitle {
+    display: block;
+    font-size: 12.5px;
+    opacity: 0.85;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tk-band__btn,
+.tk-band__btn.mantine-ActionIcon-root {
+    color: #fff;
+}
+.tk-band__btn.mantine-ActionIcon-root:hover {
+    background: rgba(255, 255, 255, 0.16);
+}
+.tk-band__bell .mantine-ActionIcon-root {
+    color: #fff;
+}
+/* The white sheet that slides up over the band (rounded top), holding the tabs */
+.tk-sheet-top {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    margin-top: -18px;
+    border-radius: 20px 20px 0 0;
+    background: var(--surface);
+    box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.4);
+}
+.tk-sheet-top .tk-subbar {
+    padding-top: 8px;
+}
+.tk-tabstrip {
+    position: relative;
+    display: flex;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.tk-tabstrip::-webkit-scrollbar {
+    display: none;
+}
+.tk-tabstrip__tab {
+    flex: 1 0 auto;
+    min-width: 64px;
+    padding: 14px 10px 12px;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--mantine-color-dimmed);
+    cursor: pointer;
+    transition: color 160ms ease;
+    -webkit-tap-highlight-color: transparent;
+}
+.tk-tabstrip__tab.is-active {
+    color: var(--brand);
+}
+.tk-tabstrip__tab:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: -4px;
+    border-radius: 8px;
+}
+.tk-tabstrip__bar {
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    width: 100px;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--brand);
+    transform-origin: 0 0;
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Panels slide in from the side they come from */
+.tk-panel {
+    animation: tk-panel-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tk-panel--left {
+    --from: 28px;
+}
+.tk-panel--right {
+    --from: -28px;
+}
+.tk-panel--none {
+    --from: 0px;
+}
+@keyframes tk-panel-in {
+    from {
+        opacity: 0;
+        transform: translateX(var(--from, 0px));
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* Staggered list arrival (≤ 40 ms per row) */
+.tk-stagger > * {
+    animation: tk-row-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--i, 0) * 40ms);
+}
+@keyframes tk-row-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* Today: tappable count tiles */
+.tk-tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+@media (max-width: 420px) {
+    .tk-tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+.tk-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 12px 6px 10px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--canvas);
+    text-align: center;
+    animation: tk-row-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--i, 0) * 50ms);
+    transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.tk-tile:active {
+    transform: scale(0.97);
+}
+.tk-tile:hover {
+    box-shadow: 0 6px 16px -10px rgba(20, 16, 8, 0.35);
+}
+.tk-tile__value {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+.tk-tile__label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--mantine-color-text);
+}
+.tk-tile__hint {
+    font-size: 11px;
+    color: var(--mantine-color-dimmed);
+}
+.tk-tile--gold .tk-tile__value {
+    color: var(--brand);
+}
+.tk-tile--red .tk-tile__value {
+    color: var(--mantine-color-red-7);
+}
+.tk-tile--blue .tk-tile__value {
+    color: var(--mantine-color-blue-7);
+}
+.tk-tile--orange .tk-tile__value {
+    color: var(--mantine-color-orange-7);
+}
+.tk-tile--hot {
+    border-color: var(--mantine-color-red-3);
+    background: color-mix(in srgb, var(--mantine-color-red-0) 70%, var(--canvas));
+}
+
+/* Team pulse card (managers) */
+.tk-pulse {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: linear-gradient(135deg, var(--brand-soft), var(--canvas));
+}
+.tk-pulse__main {
+    flex: 1;
+    min-width: 0;
+}
+.tk-free {
+    border: 1px dashed var(--border-strong);
+    background: var(--canvas);
+}
+
+/* One-tap done circle on task rows */
+.tk-check {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-top: 1px;
+    padding: 0;
+    border: 2px solid var(--border-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: transparent;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.tk-check:hover {
+    border-color: var(--brand);
+    color: var(--brand);
+}
+.tk-check--done {
+    border-color: var(--mantine-color-teal-6);
+    background: var(--mantine-color-teal-6);
+    color: #fff;
+    animation: tk-check-pop 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes tk-check-pop {
+    0% { transform: scale(0.7); }
+    60% { transform: scale(1.18); }
+    100% { transform: scale(1); }
+}
+.tk-card:has(.tk-check--done) {
+    animation: tk-card-done 360ms ease 120ms both;
+}
+.tk-card:has(.tk-check--done) .tk-card__title {
+    text-decoration: line-through;
+    color: var(--mantine-color-dimmed);
+}
+@keyframes tk-card-done {
+    to {
+        opacity: 0.35;
+        transform: translateX(10px);
+    }
+}
+.tk-card--closed .tk-card__title {
+    color: var(--mantine-color-dimmed);
+}
+
+/* Press feedback on cards (app feel) */
+.tk-card,
+.tk-bcard {
+    transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.tk-card:active {
+    transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tk-panel,
+    .tk-stagger > *,
+    .tk-tile,
+    .tk-check--done,
+    .tk-card:has(.tk-check--done) {
+        animation: none !important;
+    }
+    .tk-tabstrip__bar {
+        transition: none;
+    }
+}
+/* All five tabs fit a phone; zero counts stay neutral (colour only when there is something). */
+.tk-tabstrip__tab {
+    min-width: 0;
+    padding: 14px 6px 12px;
+    font-size: 14.5px;
+}
+.tk-tile[aria-label$=": 0"] .tk-tile__value {
+    color: var(--mantine-color-gray-5);
+}
