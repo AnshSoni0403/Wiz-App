@@ -17,6 +17,8 @@ export const ENDPOINTS = {
         CONVERSATIONS: `${V1}/wizz/conversations`,
         CONVERSATION: (cid) => `${V1}/wizz/conversations/${id(cid)}`,
         CHAT: `${V1}/wizz/chat`,
+        DOCUMENT: (did) => `${V1}/wizz/documents/${id(did)}`,
+        DOCUMENT_FILE: (did) => `${V1}/wizz/documents/${id(did)}/file`,
         TASK_ACTION: (aid) => `${V1}/wizz/tasks/actions/${id(aid)}`,
         TASK_ACTION_CONFIRM: (aid) => `${V1}/wizz/tasks/actions/${id(aid)}/confirm`,
         TASK_ACTION_CANCEL: (aid) => `${V1}/wizz/tasks/actions/${id(aid)}/cancel`,

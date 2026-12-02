@@ -33,6 +33,8 @@ const fromServerMessage = (m) => ({
     // A task change waiting for confirmation (or already confirmed), and tasks the reply mentions.
     taskAction: m.taskAction && typeof m.taskAction === "object" && m.taskAction.id ? m.taskAction : null,
     taskRefs: Array.isArray(m.taskRefs) ? m.taskRefs.filter((t) => t && t._id) : [],
+    // A document Wizz is making / made from the chat (Google Doc / Sheet, PDF, Word, Excel).
+    document: m.document && typeof m.document === "object" && m.document.id ? m.document : null,
     // Voice questions only: the short version read aloud (the chat shows the full text).
     spoken: typeof m.spoken === "string" ? m.spoken : "",
     status: "sent",

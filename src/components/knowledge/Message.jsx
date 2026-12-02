@@ -18,6 +18,7 @@ import { branchName } from "../../utils/format";
 import { safeHref } from "../../utils/markdown";
 import { friendlyMessage, isRetryable } from "../../utils/errors";
 import TaskActionCard, { TaskRefs } from "./TaskActionCard";
+import DocumentCard from "./DocumentCard";
 
 const MEDIA_ICONS = { video: IconVideo, image: IconPhoto, document: IconFile };
 const KIND_LABELS = { drive: "Google Drive", file: "File", external: "Link" };
@@ -132,6 +133,7 @@ export const AssistantMessage = ({ message, branches, children = null }) => (
             {message.text ? <Markdown text={message.text} /> : null}
             {children}
             {message.taskAction ? <TaskActionCard action={message.taskAction} /> : null}
+            {message.document ? <DocumentCard document={message.document} /> : null}
             <TaskRefs refs={message.taskRefs} />
             <MediaCards media={message.media} />
             <Citations citations={message.citations} branches={branches} />

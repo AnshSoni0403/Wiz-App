@@ -367,6 +367,36 @@ a.media-card:hover {
     max-width: 520px;
 }
 
+/* ---------- document made from chat (Google Doc / Sheet, PDF, Word, Excel) ---------- */
+.doc-card {
+    background: var(--surface-2);
+    max-width: 520px;
+    margin-top: 8px;
+    border-color: var(--border-strong);
+    box-shadow: 0 4px 14px rgba(var(--brand-rgb), 0.08);
+}
+
+.doc-card__main {
+    min-width: 0;
+    flex: 1;
+}
+
+.doc-card--writing {
+    animation: doc-card-breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes doc-card-breathe {
+    50% {
+        box-shadow: 0 4px 18px rgba(var(--brand-rgb), 0.2);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .doc-card--writing {
+        animation: none;
+    }
+}
+
 .task-card--pending {
     border-color: var(--border-strong);
     box-shadow: 0 4px 14px rgba(var(--brand-rgb), 0.1);

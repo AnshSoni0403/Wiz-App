@@ -23,6 +23,26 @@ export const getConversation = async (id, { signal } = {}) =>
 
 export const deleteConversation = async (id) => unwrap(await api.delete(ENDPOINTS.WIZZ.CONVERSATION(id)));
 
+/** A document Wizz is making / made from chat: `{ id, kind, format, status, title, google, downloads, … }`. */
+export const getDocument = async (id, { signal } = {}) => unwrap(await api.get(ENDPOINTS.WIZZ.DOCUMENT(id), { signal }));
+
+/** Downloads one file of a chat document (type: "pdf" | "docx" | "xlsx") and saves it on the device. */
+export const downloadDocument = async (id, type) => {
+    const res = await api.get(ENDPOINTS.WIZZ.DOCUMENT_FILE(id), { params: { type }, responseType: "blob", timeout: 120000 });
+    // An error comes back as a JSON envelope inside the blob.
+    if (res.data?.type?.includes("application/json")) unwrap({ ...res, data: JSON.parse(await res.data.text()) });
+    const disposition = res.headers?.["content-disposition"] || "";
+    const name = decodeURIComponent(disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1] || "") || disposition.match(/filename="([^"]+)"/i)?.[1] || `wizz-document.${type}`;
+    const url = URL.createObjectURL(res.data);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+};
+
 /**
  * Ask the Knowledge Base Agent.
  * @returns `{ conversationId, reply: { role, text, citations, media, at }, gapLogged }`
