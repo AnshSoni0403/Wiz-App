@@ -45,7 +45,6 @@ const TEAM_VIEWS = [
     { key: "open", label: "All open", quick: "open", count: "open" },
     { key: "overdue", label: "Overdue", quick: "overdue", count: "overdue", alert: true },
     { key: "followUp", label: "Follow-ups", quick: "followUp", count: "followUp" },
-    { key: "blocked", label: "Blocked", quick: "blocked", count: "blocked", alert: true },
     { key: "done", label: "Done", quick: "completed", count: null },
 ];
 
@@ -85,8 +84,6 @@ const emptyText = (segment, filtered) => {
             return { icon: "done", title: "No finished tasks yet", body: "Completed tasks are kept here with their history." };
         case "followUp":
             return { icon: "flag", title: "No open follow-ups", body: "Update requests you've sent appear here until answered." };
-        case "blocked":
-            return { icon: "done", title: "Nothing blocked", body: "Blocked tasks appear here with the reason." };
         default:
             return { icon: "tasks", title: "You're all clear", body: "New assignments appear here and in your notifications." };
     }
@@ -163,7 +160,8 @@ const TaskListScreen = ({ access, basePath }) => {
     const [dir, setDir] = useState("none"); // slide direction of the incoming panel
     const mode = manager && params.get("view") === "team" ? "team" : "mine";
     const segments = mode === "team" ? TEAM_VIEWS : MY_SEGMENTS;
-    const segment = params.get("seg") || segments[0].key;
+    // An unknown list (e.g. an old "?seg=blocked" link) falls back to the first one.
+    const segment = segments.some((s) => s.key === params.get("seg")) ? params.get("seg") : segments[0].key;
     const teamId = params.get("team") || "";
     const assignee = params.get("assignee") || "";
     const [q, setQ] = useState(params.get("q") || "");
@@ -749,9 +747,9 @@ const TaskListScreen = ({ access, basePath }) => {
 
             <TextSheet
                 open={Boolean(reasonFor)}
-                title={reasonFor?.col.status === "blocked" ? "Mark blocked" : "Reopen task"}
-                label={reasonFor?.col.status === "blocked" ? "What is blocking it?" : "Why reopen it?"}
-                submitLabel={reasonFor?.col.status === "blocked" ? "Mark blocked" : "Reopen"}
+                title="Reopen task"
+                label="Why reopen it?"
+                submitLabel="Reopen"
                 onClose={() => setReasonFor(null)}
                 onSubmit={async (reason) => {
                     await commitMove(reasonFor.task, reasonFor.col, reason);

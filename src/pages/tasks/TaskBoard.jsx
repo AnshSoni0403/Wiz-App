@@ -13,8 +13,8 @@ export const movesFor = (task) => {
     return BOARD_COLUMNS.filter((c) => c.key !== here && allowed.includes(c.status));
 };
 
-/** A move needs a reason when it blocks the task or reopens finished work. */
-export const moveNeedsReason = (task, col) => col.status === "blocked" || (CLOSED_STATUSES.includes(task.status) && col.key !== "done");
+/** A move needs a reason when it reopens finished work. */
+export const moveNeedsReason = (task, col) => CLOSED_STATUSES.includes(task.status) && col.key !== "done";
 
 /**
  * The obvious next step — only for the person doing the work (the assignee). A manager who assigned the task sees no
@@ -92,11 +92,6 @@ const BoardCard = ({ task, to, showAssignees, onMove, dragging, onDragStart, onD
                     ) : null}
                 </Group>
             ) : null}
-            {task.status === "blocked" && task.blockedReason ? (
-                <Text size="xs" c="red.7" mt={4} lineClamp={2}>
-                    {task.blockedReason}
-                </Text>
-            ) : null}
             {total ? <Progress value={(done / total) * 100} size={3} mt={6} color="teal" aria-hidden="true" /> : null}
             {showFoot ? (
                 <Group justify="space-between" mt={8} gap={6} wrap="nowrap" align="center">
@@ -116,7 +111,7 @@ const BoardCard = ({ task, to, showAssignees, onMove, dragging, onDragStart, onD
 };
 
 /**
- * Kanban board: To do · In progress · Blocked · Done, side by side. Desktop: four columns, drag a card between them.
+ * Kanban board: To do · In progress · Done, side by side. Desktop: three columns, drag a card between them.
  * Phones: the same columns in a horizontal, snapping strip (swipe across), each card with a "Move to" menu.
  * `onMove(task, column)` does the server call and asks for a reason when one is needed.
  */
@@ -234,7 +229,7 @@ const TaskBoard = ({ items, loading, basePath, showAssignees, onMove }) => {
                                     ))
                                 ) : (
                                     <Text size="xs" c="dimmed" ta="center" className="tk-col__empty">
-                                        {droppable ? "Drop here" : col.key === "done" ? "Nothing finished yet" : col.key === "blocked" ? "Nothing blocked" : "No tasks"}
+                                        {droppable ? "Drop here" : col.key === "done" ? "Nothing finished yet" : "No tasks"}
                                     </Text>
                                 )}
                             </Stack>

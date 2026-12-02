@@ -10,7 +10,6 @@ const TILES = [
     { key: "overdue", label: "Overdue", seg: "overdue", icon: "alert", color: "red", alert: true },
     { key: "week", label: "Due this week", seg: "open", icon: "due", color: "blue" },
     { key: "followUp", label: "Follow-ups", seg: "followUp", icon: "flag", color: "orange" },
-    { key: "blocked", label: "Blocked", seg: "blocked", icon: "blocked", color: "red", alert: true },
     { key: "completed", label: "Done", seg: "done", icon: "done", color: "teal" },
 ];
 
@@ -24,13 +23,11 @@ const LOAD = {
 
 const n = (v) => Number(v) || 0;
 
-/** Bar segments (each task once): blocked, in progress, to do, then done this week. Overdue is shown as text. */
+/** Bar segments (each task once): in progress, to do, then done this week. Overdue is shown as text. */
 const segmentsOf = (p) => {
-    const blocked = n(p.blocked);
     const inProgress = n(p.inProgress);
-    const todo = Math.max(0, n(p.open) - blocked - inProgress);
+    const todo = Math.max(0, n(p.open) - inProgress);
     return [
-        { key: "blocked", value: blocked, color: "red", label: "blocked" },
         { key: "doing", value: inProgress, color: "blue", label: "in progress" },
         { key: "todo", value: todo, color: "gray.4", label: "to do" },
         { key: "done", value: n(p.completedThisWeek), color: "teal", label: "done this week" },
@@ -51,7 +48,6 @@ const LoadBar = ({ person, scale }) => (
 );
 
 const LEGEND = [
-    ["red-6", "Blocked"],
     ["blue-6", "In progress"],
     ["gray-4", "To do"],
     ["teal-6", "Done this week"],
@@ -210,7 +206,6 @@ const TeamOverview = ({ summary, teamId, reloadKey, onOpenList, onOpenPerson }) 
                                                     <span className="tk-meta__item">{n(p.open)} open</span>
                                                     {p.overdue ? <span className="tk-meta__item tk-meta__item--danger">{p.overdue} overdue</span> : null}
                                                     {p.dueToday ? <span className="tk-meta__item">{p.dueToday} due today</span> : null}
-                                                    {p.blocked ? <span className="tk-meta__item">{p.blocked} blocked</span> : null}
                                                     {p.teams?.length ? <span className="tk-meta__item">{p.teams.join(", ")}</span> : null}
                                                 </Group>
                                                 <Text size="xs" fw={600} c={n(p.progress) ? "teal" : "dimmed"} style={{ flexShrink: 0 }}>

@@ -80,14 +80,14 @@ const ACTIVITY_ICONS = {
     watch: "eye",
 };
 const ACTIVITY_COLORS = { comment: "gold", follow_up: "orange", review: "teal", escalation: "red", reminder: "blue" };
-const STATUS_ICONS = { pending: "refresh", in_progress: "start", blocked: "blocked", completed: "done", cancelled: "close" };
+const STATUS_ICONS = { pending: "refresh", in_progress: "start", completed: "done", cancelled: "close" };
 /** The next step people most likely want, in order of preference. */
 const PRIMARY_ORDER = ["in_progress", "completed"];
 
 const isTask = (data) => Boolean(data && typeof data === "object" && data._id);
 
 /**
- * One task: hero summary, follow-up / blocked notices, then Activity · Checklist · Files.
+ * One task: hero summary, follow-up notice, then Activity · Checklist · Files.
  * Status actions and the reply box sit in a dock at the bottom; secondary actions live in the ⋯ menu.
  */
 const TaskDetailScreen = ({ basePath }) => {
@@ -219,8 +219,7 @@ const TaskDetailScreen = ({ basePath }) => {
     };
 
     const reasonCopy = (status) => {
-        if (isReopen(task, status)) return { title: "Reopen task", label: "Why is it being reopened?", submit: "Reopen" };
-        return { title: "What's blocking it?", label: "Reason", submit: "Mark blocked" };
+        return { title: "Reopen task", label: "Why is it being reopened?", submit: "Reopen" };
     };
 
     const sendComment = async (e) => {
@@ -404,11 +403,6 @@ const TaskDetailScreen = ({ basePath }) => {
                     </Alert>
                 ) : null}
 
-                {task.status === "blocked" && task.blockedReason ? (
-                    <Alert color="red" icon={<Icon name="blocked" size={16} />} title="Blocked">
-                        <Text size="sm">{task.blockedReason}</Text>
-                    </Alert>
-                ) : null}
                 {task.status === "declined" && task.declinedReason ? (
                     <Alert color="gray" icon={<Icon name="close" size={16} />} title="Declined">
                         <Text size="sm">{task.declinedReason}</Text>

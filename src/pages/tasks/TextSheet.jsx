@@ -5,7 +5,7 @@ import Icon from "../../components/Icon";
 import { friendlyMessage } from "../../utils/errors";
 
 /**
- * A sheet asking for one piece of text: a reason (blocked, declined, reopen), a follow-up note, a link.
+ * A sheet asking for one piece of text: a reason (reopen), a follow-up note, a link.
  * `onSubmit(text)` returns a promise; the sheet stays open and shows the error when it fails.
  */
 const TextSheet = ({

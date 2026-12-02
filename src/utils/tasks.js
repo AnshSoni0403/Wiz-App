@@ -1,13 +1,14 @@
 /**
  * Display helpers for tasks. Labels follow the shared contract; the server's statusLabel wins when present.
  */
-// Simple flow: To do → In progress → Done (or Blocked / Cancelled). No accept/decline step and no manager review;
-// legacy "accepted"/"verified"/"declined" rows are shown as To do / Done / Cancelled.
+// Simple flow: To do → In progress → Done (or Cancelled). No accept/decline step, no manager review and no Blocked;
+// legacy "accepted"/"blocked"/"verified"/"declined" rows are shown as To do / In progress / Done / Cancelled.
 export const STATUS_LABELS = {
     pending: "To do",
     accepted: "To do",
     in_progress: "In progress",
-    blocked: "Blocked",
+    blocked: "In progress",
+    on_hold: "In progress",
     completed: "Done",
     verified: "Done",
     declined: "Cancelled",
@@ -18,7 +19,6 @@ export const STATUS_LABELS = {
 export const FILTER_STATUSES = [
     { value: "pending,accepted", label: "To do" },
     { value: "in_progress", label: "In progress" },
-    { value: "blocked", label: "Blocked" },
     { value: "completed,verified", label: "Done" },
     { value: "cancelled,declined", label: "Cancelled" },
 ];
@@ -26,23 +26,21 @@ export const FILTER_STATUSES = [
 /** Button text for moving a task to a status. */
 export const STATUS_ACTIONS = {
     in_progress: "Start",
-    blocked: "Mark blocked",
     completed: "Mark done",
     cancelled: "Cancel task",
     pending: "Move to To do",
 };
 
 /** Statuses never offered as buttons (old workflow steps). */
-export const HIDDEN_STATUS_ACTIONS = ["accepted", "declined", "verified"];
+export const HIDDEN_STATUS_ACTIONS = ["accepted", "declined", "verified", "blocked", "on_hold"];
 
 export const CLOSED_STATUSES = ["completed", "verified", "declined", "cancelled"];
-export const REASON_STATUSES = ["blocked"];
+export const REASON_STATUSES = [];
 
 /** Kanban columns: the status a card gets when dropped, and the statuses each column shows. */
 export const BOARD_COLUMNS = [
     { key: "todo", label: "To do", status: "pending", statuses: ["pending", "accepted"], color: "gray" },
-    { key: "doing", label: "In progress", status: "in_progress", statuses: ["in_progress"], color: "blue" },
-    { key: "blocked", label: "Blocked", status: "blocked", statuses: ["blocked", "on_hold"], color: "red" },
+    { key: "doing", label: "In progress", status: "in_progress", statuses: ["in_progress", "blocked", "on_hold"], color: "blue" },
     { key: "done", label: "Done", status: "completed", statuses: ["completed", "verified"], color: "green" },
 ];
 export const boardColumnOf = (task) => BOARD_COLUMNS.find((c) => c.statuses.includes(task?.status))?.key || null;

@@ -19,7 +19,7 @@ const gridDays = (month) => {
     return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
 };
 
-const tone = (task) => (CLOSED_STATUSES.includes(task.status) ? "done" : task.isOverdue ? "overdue" : task.status === "blocked" ? "blocked" : "open");
+const tone = (task) => (CLOSED_STATUSES.includes(task.status) ? "done" : task.isOverdue ? "overdue" : "open");
 
 /**
  * Calendar of tasks by due date. Phones: a compact month with dots per day and the chosen day's tasks below.
@@ -166,7 +166,6 @@ const TaskCalendar = ({ query, basePath, showAssignees, reloadKey }) => {
                 {[
                     ["open", "Open"],
                     ["overdue", "Overdue"],
-                    ["blocked", "Blocked"],
                     ["done", "Done"],
                 ].map(([k, label]) => (
                     <Group key={k} gap={4} wrap="nowrap">

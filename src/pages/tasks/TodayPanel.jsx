@@ -112,7 +112,7 @@ const TodayPanel = ({ basePath, manager, reloadKey, onOpenList, onOpenTab, onCom
                             Team pulse
                         </Text>
                         <Text size="xs" c="dimmed">
-                            {team ? `${n(team.open)} open · ${n(team.overdue)} overdue · ${n(team.blocked)} blocked` : "Loading…"}
+                            {team ? `${n(team.open)} open · ${n(team.overdue)} overdue · ${n(team.followUp)} follow-ups` : "Loading…"}
                         </Text>
                     </div>
                     <Icon name="chevron-right" size={18} />
