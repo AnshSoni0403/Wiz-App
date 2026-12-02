@@ -45,7 +45,8 @@ const TaskActionCard = ({ action: initial }) => {
     const pending = action.status === "pending";
     const numbers = action.result?.numbers || [];
     const ids = action.result?.taskIds || [];
-    const state = STATE[action.status] || STATE.expired;
+    // New tasks are assigned straight away (no confirm step); only cancellations still wait for an OK.
+    const state = action.status === "committed" && action.kind === "create" ? { label: "Assigned", color: "teal" } : STATE[action.status] || STATE.expired;
 
     const act = async (label, work) => {
         setBusy(label);
