@@ -1,14 +1,15 @@
+import { SiriOrb as Orb } from "../ui/siri-orb";
+
+// Faster currents while Wizz listens or thinks; slow and calm otherwise.
+const DURATION = { idle: 20, listening: 9, thinking: 4, speaking: 7 };
+
 /**
- * Animated Siri-style orb (pure CSS, no library): soft colour blobs drifting inside a glassy sphere.
- * `phase` (idle | listening | thinking | speaking) sets the motion; the live mic level is read from the
- * `--level` CSS variable (0..1) set on an ancestor, so the orb reacts to the voice without re-rendering.
+ * Wizz voice orb: the shared Siri orb (components/ui/siri-orb) in the app's gold palette. `phase` sets the speed;
+ * the live mic level (the `--level` CSS variable set on an ancestor) gently scales it.
  */
 const SiriOrb = ({ size = 34, phase = "idle", className = "" }) => (
-    <span className={`siri-orb ${className}`} data-phase={phase} style={{ "--orb-size": `${size}px` }} aria-hidden="true">
-        <span className="siri-orb__blob siri-orb__blob--a" />
-        <span className="siri-orb__blob siri-orb__blob--b" />
-        <span className="siri-orb__blob siri-orb__blob--c" />
-        <span className="siri-orb__gloss" />
+    <span className={`wizz-orb ${className}`} data-phase={phase} aria-hidden="true">
+        <Orb size={`${size}px`} animationDuration={DURATION[phase] || DURATION.idle} />
     </span>
 );
 

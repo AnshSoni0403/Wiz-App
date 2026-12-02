@@ -23,7 +23,9 @@ const VoiceOrb = forwardRef(({ onSend, onDraft, onKeyboard, disabled, busy }, re
         setOpen(false);
     }, []);
 
-    const openDock = () => {
+    const openDock = (event) => {
+        // Don't let the tap reach the composer box, which would focus the text box (and pop the phone keyboard).
+        event?.stopPropagation();
         setOpen(true);
         void voice.start();
     };
