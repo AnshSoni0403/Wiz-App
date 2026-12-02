@@ -40,6 +40,28 @@ export const spokenText = (reply) => {
 export const toSentences = (text) =>
     (text.match(/[^.!?\n]+[.!?]*/g) || []).map((part) => part.trim()).filter(Boolean);
 
+const wordCount = (s) => (String(s).match(/\S+/g) || []).length;
+const REST_IN_CHAT = "The rest is in the chat.";
+
+/**
+ * What to say first: the server's short `spoken` version (voice questions), else the same rule applied here —
+ * short answers whole, long ones as their first two sentences + "The rest is in the chat."
+ */
+export const shortSpoken = (reply) => {
+    const server = String(reply?.spoken || "").trim();
+    if (server) return server;
+    const full = spokenText(reply);
+    const sentences = toSentences(full);
+    if (sentences.length <= 3 && wordCount(full) <= 45) return full;
+    return `${sentences.slice(0, 2).join(" ")} ${REST_IN_CHAT}`;
+};
+
+/** "read more", "continue", "tell me more", "go on", "read the rest" … — asks to hear the full answer. */
+export const isReadMore = (text) =>
+    /^(?:(?:please|ok(?:ay)?|yes|yeah)[,\s]+)?(?:read (?:more|on|it(?: all| out)?|the (?:rest|full answer|whole thing|whole answer))|continue|carry on|go on|tell me more|more|keep going|full answer)[.!\s]*$/i.test(
+        String(text || "").trim()
+    );
+
 // Browsers load the voice list asynchronously; keep a copy so the first reply already gets the
 // chosen voice instead of the default one.
 let voiceList = [];
@@ -125,6 +147,8 @@ export default function useVoiceConversation({ onSend, onDraft }) {
     const [phase, setPhase] = useState("idle");
     const [caption, setCaption] = useState("");
     const [notice, setNotice] = useState("");
+    // The last reply was spoken in short; its full text can still be read ("read more" or the button).
+    const [canReadMore, setCanReadMore] = useState(false);
     const levelRef = useRef(0);
     const sessionRef = useRef(null);
     const sendRef = useRef(onSend);
@@ -160,6 +184,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         setPhase("idle");
         setCaption("");
         setNotice(message);
+        setCanReadMore(false);
     };
 
     const go = (s, next) => {
@@ -261,8 +286,23 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         }
         go(s, "listening");
         setNotice("");
+        setCaption(""); // don't leave Wizz's last words under "Listening…"
         window.clearTimeout(s.noSpeechTimer);
         s.noSpeechTimer = window.setTimeout(() => s.recognition?.stop(), NO_SPEECH_MS);
+    };
+
+    /** Reads the full text of the last shortened reply, then listens again. */
+    const readFull = (s) => {
+        const full = s.fullText;
+        if (!full) return false;
+        s.fullText = "";
+        setCanReadMore(false);
+        go(s, "speaking");
+        setCaption(full);
+        speak(s, toSentences(full), () => {
+            if (sessionRef.current === s) listen(s);
+        });
+        return true;
     };
 
     const submit = (s, text) => {
@@ -270,6 +310,10 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         window.clearTimeout(s.noSpeechTimer);
         s.recognition = null;
         s.restarts = 0;
+        // "Read more" after a shortened answer reads the rest; nothing is sent to Wizz.
+        if (isReadMore(text) && readFull(s)) return;
+        s.fullText = "";
+        setCanReadMore(false);
         go(s, "thinking");
         setCaption(text);
         s.cueTimer = window.setTimeout(() => speak(s, [CUE]), CUE_FIRST_MS);
@@ -286,11 +330,16 @@ export default function useVoiceConversation({ onSend, onDraft }) {
             if (sessionRef.current !== s) return;
             clearTimers(s);
             window.speechSynthesis?.cancel(); // cut the thinking cue short
-            const spoken = reply ? spokenText(reply) : "";
+            const spoken = reply ? shortSpoken(reply) : "";
             if (!spoken) {
                 finish("");
                 return;
             }
+            // Keep the full answer when the spoken one is noticeably shorter, for "read more".
+            const full = reply ? spokenText(reply) : "";
+            const shortened = wordCount(full) > wordCount(spoken) + 12;
+            s.fullText = shortened ? full : "";
+            setCanReadMore(shortened);
             go(s, "speaking");
             setCaption(spoken);
             speak(s, toSentences(spoken), () => {
@@ -354,13 +403,35 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         }
     };
 
+    /** Button: hear the full answer of the last shortened reply (stops listening first). */
+    const readMore = () => {
+        const s = sessionRef.current;
+        if (!s || !s.fullText) return;
+        if (s.recognition) {
+            const rec = s.recognition;
+            s.recognition = null;
+            rec.onresult = null;
+            rec.onerror = null;
+            rec.onend = null;
+            try {
+                rec.abort();
+            } catch {
+                // Already stopped.
+            }
+        }
+        clearTimers(s);
+        readFull(s);
+    };
+
     return {
         phase,
         caption,
         notice,
+        canReadMore,
         levelRef,
         start,
         interrupt,
+        readMore,
         stop: () => finish(""),
     };
 }

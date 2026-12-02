@@ -33,6 +33,8 @@ const fromServerMessage = (m) => ({
     // A task change waiting for confirmation (or already confirmed), and tasks the reply mentions.
     taskAction: m.taskAction && typeof m.taskAction === "object" && m.taskAction.id ? m.taskAction : null,
     taskRefs: Array.isArray(m.taskRefs) ? m.taskRefs.filter((t) => t && t._id) : [],
+    // Voice questions only: the short version read aloud (the chat shows the full text).
+    spoken: typeof m.spoken === "string" ? m.spoken : "",
     status: "sent",
 });
 
@@ -233,7 +235,7 @@ const KnowledgeChatPage = () => {
     }, []);
 
     const runChat = useCallback(
-        async (userMessage) => {
+        async (userMessage, { voice = false } = {}) => {
             chatAbortRef.current?.abort();
             const controller = new AbortController();
             chatAbortRef.current = controller;
@@ -242,7 +244,7 @@ const KnowledgeChatPage = () => {
 
             try {
                 const data = await sendChat(
-                    { conversationId: loadedIdRef.current, message: userMessage.text, branch: branchForApi },
+                    { conversationId: loadedIdRef.current, message: userMessage.text, branch: branchForApi, voice },
                     { signal: controller.signal }
                 );
                 if (seq !== chatSeqRef.current) return;
@@ -280,12 +282,12 @@ const KnowledgeChatPage = () => {
     );
 
     const send = useCallback(
-        (text) => {
+        (text, { voice = false } = {}) => {
             if (chatAbortRef.current || sending || loadingConversation) return;
             stickRef.current = true;
             const userMessage = { id: localId(), role: "user", text, at: new Date().toISOString(), status: "sending" };
             setMessages((list) => [...list, userMessage]);
-            return runChat(userMessage);
+            return runChat(userMessage, { voice });
         },
         [sending, loadingConversation, runChat]
     );
@@ -443,7 +445,7 @@ const KnowledgeChatPage = () => {
                     voiceControl={
                         <VoiceOrb
                             ref={voiceRef}
-                            onSend={send}
+                            onSend={(text) => send(text, { voice: true })}
                             onDraft={(text) => composerRef.current?.setVoiceDraft(text)}
                             onKeyboard={() => composerRef.current?.focus()}
                             busy={sending}

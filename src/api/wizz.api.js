@@ -27,9 +27,11 @@ export const deleteConversation = async (id) => unwrap(await api.delete(ENDPOINT
  * Ask the Knowledge Base Agent.
  * @returns `{ conversationId, reply: { role, text, citations, media, at }, gapLogged }`
  */
-export const sendChat = async ({ conversationId, message, branch }, { signal } = {}) => {
+export const sendChat = async ({ conversationId, message, branch, voice = false }, { signal } = {}) => {
     const body = { message, channel: config.channel };
     if (conversationId) body.conversationId = conversationId;
     if (branch) body.branch = branch;
+    // Asked by voice: the reply also carries a short `spoken` version to read aloud.
+    if (voice) body.voice = true;
     return unwrap(await api.post(ENDPOINTS.WIZZ.CHAT, body, { timeout: config.chatTimeoutMs, signal }));
 };

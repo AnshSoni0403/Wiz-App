@@ -1,4 +1,4 @@
-import { IconKeyboard, IconX } from "@tabler/icons-react";
+import { IconKeyboard, IconMessage, IconPlayerPlay, IconX } from "@tabler/icons-react";
 import { useEffect, useRef } from "react";
 import SiriOrb from "./SiriOrb";
 
@@ -26,7 +26,7 @@ const HINT = {
  * live transcript. The chat stays visible above it and every voice turn lands in the thread. It only renders
  * state from useVoiceConversation; the mic level goes straight into a CSS variable each frame.
  */
-const VoiceDock = ({ phase, caption, notice, levelRef, onOrb, onClose, onKeyboard }) => {
+const VoiceDock = ({ phase, caption, notice, levelRef, canReadMore = false, onReadMore, onShowInChat, onOrb, onClose, onKeyboard }) => {
     const rootRef = useRef(null);
 
     useEffect(() => {
@@ -65,6 +65,19 @@ const VoiceDock = ({ phase, caption, notice, levelRef, onOrb, onClose, onKeyboar
                     {caption ? <p className="voice-dock__caption">{caption}</p> : null}
                     {notice ? <p className="voice-dock__notice">{notice}</p> : null}
                 </div>
+                {/* A long answer was spoken in short: hear all of it, or read it in the chat. */}
+                {canReadMore && !notice && phase !== "thinking" ? (
+                    <div className="voice-dock__more">
+                        <button type="button" className="voice-dock__chip" onClick={onReadMore}>
+                            <IconPlayerPlay size={14} stroke={2} aria-hidden="true" />
+                            Read full answer
+                        </button>
+                        <button type="button" className="voice-dock__chip" onClick={onShowInChat}>
+                            <IconMessage size={14} stroke={2} aria-hidden="true" />
+                            Show in chat
+                        </button>
+                    </div>
+                ) : null}
                 <div className="voice-dock__controls">
                     <button type="button" className="voice-dock__side" onClick={onKeyboard} aria-label="Type instead">
                         <IconKeyboard size={20} stroke={1.8} aria-hidden="true" />
@@ -76,7 +89,7 @@ const VoiceDock = ({ phase, caption, notice, levelRef, onOrb, onClose, onKeyboar
                         <IconX size={20} stroke={1.9} aria-hidden="true" />
                     </button>
                 </div>
-                <p className="voice-dock__hint">{notice ? "" : HINT[phase] || ""}</p>
+                <p className="voice-dock__hint">{notice ? "" : canReadMore && phase === "listening" ? "Say “read more” to hear everything, or ask something else" : HINT[phase] || ""}</p>
             </div>
         </div>
     );
