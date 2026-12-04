@@ -3,6 +3,7 @@ import TopBar from "../components/TopBar";
 import Icon from "../components/Icon";
 import SettingsRow from "../components/profile/SettingsRow";
 import TelegramLinkCard from "../components/profile/TelegramLinkCard";
+import WhatsappLinkCard from "../components/profile/WhatsappLinkCard";
 import PushNotificationsCard from "../components/profile/PushNotificationsCard";
 import BranchPicker from "../components/knowledge/BranchPicker";
 import useBranchPreference from "../hooks/useBranchPreference";
@@ -93,6 +94,7 @@ const ProfilePage = () => {
 
                 <Section title="Connections & devices">
                     <TelegramLinkCard />
+                    <WhatsappLinkCard />
                     {canUseTasks(wizz) ? <PushNotificationsCard /> : null}
                     {!standalone && (canInstall || ios) ? (
                         canInstall ? (

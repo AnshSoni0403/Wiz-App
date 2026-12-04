@@ -13,6 +13,11 @@ export const createTelegramCode = async () => unwrap(await api.post(ENDPOINTS.WI
 
 export const unlinkTelegram = async () => unwrap(await api.delete(ENDPOINTS.WIZZ.TELEGRAM));
 
+/** `{ code, expiresAt }` — the user sends "@wizz link <code>" to the Wizz WhatsApp number. */
+export const createWhatsappCode = async () => unwrap(await api.post(ENDPOINTS.WIZZ.WHATSAPP_CODE));
+
+export const unlinkWhatsapp = async () => unwrap(await api.delete(ENDPOINTS.WIZZ.WHATSAPP));
+
 /** `[{ id, title, updatedAt }]` newest first. */
 export const listConversations = async ({ signal } = {}) =>
     unwrap(await api.get(ENDPOINTS.WIZZ.CONVERSATIONS, { params: { channel: config.channel }, signal })) || [];

@@ -14,6 +14,8 @@ export const ENDPOINTS = {
         ME: `${V1}/wizz/me`,
         TELEGRAM_CODE: `${V1}/wizz/me/telegram-code`,
         TELEGRAM: `${V1}/wizz/me/telegram`,
+        WHATSAPP_CODE: `${V1}/wizz/me/whatsapp-code`,
+        WHATSAPP: `${V1}/wizz/me/whatsapp`,
         CONVERSATIONS: `${V1}/wizz/conversations`,
         CONVERSATION: (cid) => `${V1}/wizz/conversations/${id(cid)}`,
         CHAT: `${V1}/wizz/chat`,
