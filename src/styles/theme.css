@@ -71,7 +71,9 @@ body {
     overscroll-behavior-y: none;
 }
 
-a {
+/* Not Mantine buttons drawn as links: this unlayered rule would beat Mantine's layered label colour (gold on gold).
+   :where() keeps it as weak as a plain `a`, so class rules on links (.main-nav__item, .proposal-row, ...) still win. */
+a:where(:not(.mantine-Button-root)) {
     color: var(--brand);
 }
 

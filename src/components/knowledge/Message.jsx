@@ -110,6 +110,7 @@ export const UserMessage = ({ message, onRetry, retryDisabled }) => (
                         leftSection={<IconRefresh size={13} />}
                         onClick={() => onRetry(message)}
                         disabled={retryDisabled}
+                        style={{ flexShrink: 0 }}
                     >
                         Retry
                     </Button>

@@ -638,7 +638,8 @@ a.media-card:hover {
 }
 
 @media (max-width: 767px) {
-    .app:has(.page--chat .composer__input textarea:focus) .main-nav {
+    /* .composer--typing is set on focus and cleared a moment after blur (Composer.jsx), so a tap is never lost. */
+    .app:has(.page--chat .composer--typing) .main-nav {
         display: none;
     }
 }
@@ -825,7 +826,7 @@ a.media-card:hover {
 }
 @media (max-width: 767px) {
     /* Keyboard open: the tab bar hides, so the footer pads for the home indicator itself. */
-    .app:has(.page--chat .composer__input textarea:focus) .chat-footer {
+    .app:has(.page--chat .composer--typing) .chat-footer {
         padding-bottom: calc(6px + var(--safe-bottom, 0px));
     }
 }

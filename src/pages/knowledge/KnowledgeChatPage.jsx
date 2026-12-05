@@ -484,7 +484,7 @@ const KnowledgeChatPage = () => {
                     >
                         <Group gap="xs" justify="space-between" wrap="nowrap">
                             <Text size="sm">This chat is getting long, so answers may slow down. Start a new chat for a new topic.</Text>
-                            <Button size="compact-xs" variant="light" onClick={newChat}>
+                            <Button size="compact-xs" variant="light" onClick={newChat} style={{ flexShrink: 0 }}>
                                 New chat
                             </Button>
                         </Group>

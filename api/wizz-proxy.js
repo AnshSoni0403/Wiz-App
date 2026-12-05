@@ -34,9 +34,11 @@ const taskRoutes = [
     route(["POST"], `notifications/${ID}/read`),
     route(["PATCH"], `wizz/tasks/actions/${ID}`),
     route(["POST"], `wizz/tasks/actions/${ID}/(confirm|cancel)`),
-    // WhatsApp linking (Profile → WhatsApp): get a link code, unlink.
+    // WhatsApp and Telegram linking (Profile → Connections): get a link code, unlink.
     route(["POST"], "wizz/me/whatsapp-code"),
     route(["DELETE"], "wizz/me/whatsapp"),
+    route(["POST"], "wizz/me/telegram-code"),
+    route(["DELETE"], "wizz/me/telegram"),
 ];
 // Evidence downloads are files (images, PDFs, ...), not JSON.
 const taskAttachmentPath = new RegExp(`^/api/v1/tasks/${ID}/attachments/${ID}$`);

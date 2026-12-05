@@ -467,10 +467,6 @@
 }
 
 @media (min-width: 768px) {
-    .app {
-        padding-left: var(--rail-width);
-    }
-
     .bottom-nav__profile {
         margin-top: auto;
     }

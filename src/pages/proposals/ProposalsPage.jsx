@@ -84,6 +84,14 @@ const startWrite = async (id, mode) => {
         throw error;
     }
 };
+// The writer's ```cover block fills the Doc / Word cover page and its ```architecture / ```workflow blocks are drawn
+// there as diagrams. The preview leaves them out as Admin does (WriteStep.jsx, ProposalMarkdown) instead of raw code.
+const DIAGRAM_NOTES = { architecture: "Solution architecture diagram", workflow: "Workflow diagram" };
+const previewMarkdown = (markdown) =>
+    String(markdown || "").replace(/^[ \t]*```[ \t]*(cover|architecture|workflow)[ \t]*\r?\n[\s\S]*?^[ \t]*```[ \t]*$/gim, (_, kind) => {
+        const label = DIAGRAM_NOTES[kind.toLowerCase()];
+        return label ? `\n\n*${label}: drawn in the Google Doc and the Word file.*\n\n` : "";
+    });
 const stageOf = (item) =>
     isWriting(item)
         ? { label: "Writing…", color: "gold" }
@@ -319,7 +327,7 @@ function Review({ draft, busy, run }) {
                 ) : null}
                 {generated?.markdown ? (
                     <Paper withBorder p="sm" mt="xs" radius="md" className="proposal-document">
-                        <Markdown text={generated.markdown} />
+                        <Markdown text={previewMarkdown(generated.markdown)} />
                     </Paper>
                 ) : null}
             </Card>
