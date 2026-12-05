@@ -33,7 +33,21 @@ export const getDocument = async (id, { signal } = {}) => unwrap(await api.get(E
 
 /** Downloads one file of a chat document (type: "pdf" | "docx" | "xlsx") and saves it on the device. */
 export const downloadDocument = async (id, type) => {
-    const res = await api.get(ENDPOINTS.WIZZ.DOCUMENT_FILE(id), { params: { type }, responseType: "blob", timeout: 120000 });
+    let res;
+    try {
+        res = await api.get(ENDPOINTS.WIZZ.DOCUMENT_FILE(id), { params: { type }, responseType: "blob", timeout: 120000 });
+    } catch (error) {
+        // A failed request's JSON envelope also arrives as a blob: read it so the server's message and code are shown.
+        const data = error?.response?.data;
+        if (typeof Blob !== "undefined" && data instanceof Blob && /json/i.test(data.type || "")) {
+            try {
+                error.response.data = JSON.parse(await data.text());
+            } catch {
+                // not readable: the generic message is shown
+            }
+        }
+        throw error;
+    }
     // An error comes back as a JSON envelope inside the blob.
     if (res.data?.type?.includes("application/json")) unwrap({ ...res, data: JSON.parse(await res.data.text()) });
     const disposition = res.headers?.["content-disposition"] || "";

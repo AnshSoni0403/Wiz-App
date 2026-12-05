@@ -8,6 +8,11 @@ const readRoutes = new Set(["/api/v1/auth/me", "/api/v1/wizz/me", "/api/v1/wizz/
 const authWrites = new Set(["/api/v1/auth/company/login", "/api/v1/auth/logout"]);
 const proposalPath = /^\/api\/v1\/wizz\/proposals\/([a-f\d]{24})\/(answer|chat|pricing|write|google-doc)$/;
 const proposalMethods = { answer: "PATCH", chat: "POST", pricing: "GET", write: "POST", "google-doc": "POST" };
+// One draft: polled while Wizz writes the proposal in the background (the write answers 202 at once).
+const proposalDraftPath = /^\/api\/v1\/wizz\/proposals\/[a-f\d]{24}$/;
+// A document Wizz makes from the chat: its status (polled while it is written) and its files (PDF / Word / Excel).
+const documentPath = /^\/api\/v1\/wizz\/documents\/[a-f\d]{24}$/;
+const documentFilePath = /^\/api\/v1\/wizz\/documents\/[a-f\d]{24}\/file$/;
 // Research is started by the chat itself; the PWA only follows a run's progress.
 const researchRunPath = /^\/api\/v1\/wizz\/research\/runs\/[a-f\d]{24}$/;
 
@@ -45,7 +50,7 @@ async function handler(request) {
     url.searchParams.delete("__wizz_path");
     const search = url.search;
     const method = request.method;
-    const isAttachment = ["GET", "HEAD"].includes(method) && taskAttachmentPath.test(pathname);
+    const isAttachment = ["GET", "HEAD"].includes(method) && (taskAttachmentPath.test(pathname) || documentFilePath.test(pathname));
     const isFile = /^\/api\/v1\/wizz\/public\/file\/[\w.-]+$/.test(pathname) || isAttachment;
     const proposalAction = proposalPath.exec(pathname)?.[2];
     const allowed = (method === "GET" && readRoutes.has(pathname))
@@ -56,6 +61,8 @@ async function handler(request) {
         || (["GET", "DELETE"].includes(method) && /^\/api\/v1\/wizz\/conversations\/[a-f\d]{24}$/.test(pathname))
         || (["GET", "HEAD"].includes(method) && isFile)
         || (["GET", "POST"].includes(method) && pathname === "/api/v1/wizz/proposals")
+        || (method === "GET" && proposalDraftPath.test(pathname))
+        || (method === "GET" && documentPath.test(pathname))
         || (proposalAction && proposalMethods[proposalAction] === method)
         || (method === "GET" && researchRunPath.test(pathname));
     if (!allowed) return new Response(null, { status: 404 });

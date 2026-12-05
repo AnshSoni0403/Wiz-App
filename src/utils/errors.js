@@ -63,6 +63,9 @@ export const friendlyMessage = (error) => {
             return e.serverMessage || "Please check your message and try again.";
         case "RESEARCH_FORBIDDEN":
             return e.serverMessage || "You don't have access to this research or branch.";
+        case "CHAT_BUSY":
+            // This chat is still answering another message (sent from another device or tab).
+            return e.serverMessage || "Wizz is still answering your previous message in this chat. Please wait for that reply first.";
         default:
             break;
     }
@@ -77,6 +80,8 @@ export const friendlyMessage = (error) => {
 export const isRetryable = (error) => {
     const e = toApiError(error);
     if (e.kind === "network" || e.kind === "timeout") return true;
+    // The chat was busy with another message: sending again once that reply is in works.
+    if (e.code === "CHAT_BUSY") return true;
     if (["WIZZ_NO_ACCESS", "VALIDATION", "WIZZ_FORBIDDEN_BRANCH", "RESEARCH_FORBIDDEN"].includes(e.code)) return false;
     return e.status === 429 || e.status >= 500;
 };

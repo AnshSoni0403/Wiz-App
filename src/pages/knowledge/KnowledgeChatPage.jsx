@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, Group, Skeleton, Stack, Tooltip } from "@mantine/core";
+import { ActionIcon, Alert, Button, Group, Skeleton, Stack, Text, Tooltip } from "@mantine/core";
 import { IconAlertTriangle, IconArrowDown, IconEdit, IconInfoCircle, IconMenu2 } from "@tabler/icons-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -60,8 +60,14 @@ const KnowledgeChatPage = () => {
     const [historyKey, setHistoryKey] = useState(0);
     // Research runs seen to finish here: runId -> { status, phase: "loading" | "missing" }.
     const [settledRuns, setSettledRuns] = useState(() => new Map());
+    // The server's "this chat is long" flag (answers slow down; a new chat is suggested), and whether it was dismissed.
+    const [longChat, setLongChat] = useState(false);
+    const [longDismissed, setLongDismissed] = useState(false);
 
     const loadedIdRef = useRef(null); // conversation whose messages are in state
+    // Set when the chat was busy with another message (409 CHAT_BUSY, e.g. sent from another device): the next reply
+    // re-reads the conversation so that other message and its answer show here too.
+    const resyncRef = useRef(false);
     const chatSeqRef = useRef(0);
     const chatAbortRef = useRef(null);
     const settledRef = useRef(new Map());
@@ -110,6 +116,7 @@ const KnowledgeChatPage = () => {
             loadedIdRef.current = id;
             stickRef.current = true;
             setMessages((conv?.messages || []).map(fromServerMessage));
+            setLongChat(Boolean(conv?.longChat));
         } catch (err) {
             if (toApiError(err).kind !== "cancelled") setLoadError(err);
         } finally {
@@ -121,6 +128,9 @@ const KnowledgeChatPage = () => {
         const id = routeId || null;
         if (id === loadedIdRef.current) return undefined;
         cancelInFlight();
+        setLongChat(false);
+        setLongDismissed(false);
+        resyncRef.current = false;
         if (!id) {
             loadedIdRef.current = null;
             setMessages([]);
@@ -164,9 +174,11 @@ const KnowledgeChatPage = () => {
         const controller = new AbortController();
         answerAbortRef.current = controller;
         let next = null;
+        let long = false;
         try {
             const conv = await getConversation(id, { signal: controller.signal });
             next = (conv?.messages || []).map(fromServerMessage);
+            long = Boolean(conv?.longChat);
         } catch (err) {
             if (toApiError(err).kind === "cancelled") return;
         }
@@ -178,7 +190,18 @@ const KnowledgeChatPage = () => {
         }
 
         if (next) {
-            setMessages((list) => [...next, ...list.filter((m) => m.role === "user" && m.status === "failed")]);
+            setMessages((list) => [
+                ...next,
+                // Messages the user couldn't send stay, unless the server has them after all (e.g. a send that timed out
+                // here but went through). 60 s of slack for a phone clock that differs from the server's.
+                ...list.filter(
+                    (m) =>
+                        m.role === "user" &&
+                        m.status === "failed" &&
+                        !next.some((n) => n.role === "user" && n.text === m.text && Date.parse(n.at) >= Date.parse(m.at) - 60000)
+                ),
+            ]);
+            setLongChat(long);
         }
         const answered = next ? answeredResearch(next) : new Set();
         const waiting = [...settledRef.current].filter(
@@ -256,11 +279,17 @@ const KnowledgeChatPage = () => {
                     ...list.map((m) => (m.id === userMessage.id ? { ...m, status: "sent", error: null } : m)),
                     reply,
                 ]);
+                setLongChat(Boolean(data?.longChat));
                 const newId = data?.conversationId;
                 if (newId && newId !== loadedIdRef.current) {
                     loadedIdRef.current = newId;
                     navigate(`${BASE_PATH}/${encodeURIComponent(newId)}`, { replace: true });
                     setHistoryKey((k) => k + 1);
+                }
+                if (resyncRef.current) {
+                    // The chat was busy with another message earlier: show that message and its answer too.
+                    resyncRef.current = false;
+                    fetchResearchAnswers(0);
                 }
                 return reply;
             } catch (err) {
@@ -268,6 +297,7 @@ const KnowledgeChatPage = () => {
                 const e = toApiError(err);
                 if (e.kind === "cancelled" || e.status === 401) return; // 401 -> signed out globally
                 if (e.code === "AI_NOT_CONFIGURED") setAiOff(true);
+                if (e.code === "CHAT_BUSY") resyncRef.current = true;
                 if (e.code === "WIZZ_NO_ACCESS") {
                     refreshWizz().catch(() => {});
                     return;
@@ -280,7 +310,7 @@ const KnowledgeChatPage = () => {
                 }
             }
         },
-        [branchForApi, navigate, refreshWizz]
+        [branchForApi, navigate, refreshWizz, fetchResearchAnswers]
     );
 
     const send = useCallback(
@@ -309,6 +339,9 @@ const KnowledgeChatPage = () => {
         loadedIdRef.current = null;
         setMessages([]);
         setLoadError(null);
+        setLongChat(false);
+        setLongDismissed(false);
+        resyncRef.current = false;
         navigate(BASE_PATH);
         setTimeout(() => composerRef.current?.focus(), 0);
     }, [navigate]);
@@ -327,6 +360,9 @@ const KnowledgeChatPage = () => {
                 cancelInFlight();
                 loadedIdRef.current = null;
                 setMessages([]);
+                setLongChat(false);
+                setLongDismissed(false);
+                resyncRef.current = false;
                 navigate(BASE_PATH, { replace: true });
             }
         },
@@ -434,6 +470,24 @@ const KnowledgeChatPage = () => {
                 {aiOff ? (
                     <Alert color="yellow" p="xs" mb={6} icon={<IconInfoCircle size={16} />}>
                         {AI_NOT_CONFIGURED_MESSAGE}
+                    </Alert>
+                ) : null}
+                {longChat && !longDismissed && !aiOff ? (
+                    <Alert
+                        color="gray"
+                        p="xs"
+                        mb={6}
+                        icon={<IconInfoCircle size={16} />}
+                        withCloseButton
+                        closeButtonLabel="Dismiss"
+                        onClose={() => setLongDismissed(true)}
+                    >
+                        <Group gap="xs" justify="space-between" wrap="nowrap">
+                            <Text size="sm">This chat is getting long, so answers may slow down. Start a new chat for a new topic.</Text>
+                            <Button size="compact-xs" variant="light" onClick={newChat}>
+                                New chat
+                            </Button>
+                        </Group>
                     </Alert>
                 ) : null}
                 <Composer

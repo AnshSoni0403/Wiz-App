@@ -71,8 +71,27 @@ const docsLink = (value) => {
         return null;
     }
 };
+// Wizz writes a proposal in the background (the write answers at once); the open draft is checked this often until it ends.
+const POLL_MS = 4000;
+// draft.writing: { status: "running" | "done" | "failed", mode, style, startedAt, finishedAt, error?, docError? }.
+const isWriting = (draft) => draft?.writing?.status === "running";
+/** Starts a write; when one is already running (another device, or a double tap) follows that one instead. */
+const startWrite = async (id, mode) => {
+    try {
+        return await api.writeProposal(id, mode);
+    } catch (error) {
+        if (toApiError(error).code === "WRITE_RUNNING") return api.getProposal(id);
+        throw error;
+    }
+};
 const stageOf = (item) =>
-    item.googleDoc?.current ? { label: "Google Doc ready", color: "teal" } : item.generated ? { label: "Written", color: "blue" } : { label: "Draft", color: "gray" };
+    isWriting(item)
+        ? { label: "Writing…", color: "gold" }
+        : item.googleDoc?.current
+          ? { label: "Google Doc ready", color: "teal" }
+          : item.generated
+            ? { label: "Written", color: "blue" }
+            : { label: "Draft", color: "gray" };
 
 // ------------------------------------------------------------------ question form
 
@@ -205,6 +224,16 @@ function Review({ draft, busy, run }) {
     const generated = draft.generated;
     const doc = draft.googleDoc;
     const url = docsLink(doc?.url);
+    const writing = draft.writing;
+    const running = isWriting(draft);
+    // While Wizz writes, the server refuses other changes to the proposal and its Google Doc.
+    const locked = busy || running;
+    // The latest write failed, and nothing newer has been written since.
+    const lastFailed =
+        writing?.status === "failed" && (!generated || new Date(writing.finishedAt || writing.startedAt) > new Date(generated.createdAt));
+    // The latest write finished, but its Google Doc could not be made or updated (the Doc does not hold this version).
+    const docFresh = Boolean(doc && doc.source === "generated" && generated && String(doc.generatedAt) === String(generated.createdAt));
+    const docFailed = writing?.status === "done" && Boolean(writing.docError) && !docFresh;
     return (
         <Stack gap="sm">
             <Card>
@@ -246,11 +275,29 @@ function Review({ draft, busy, run }) {
             <Card>
                 <SectionTitle icon={IconWand} title="Write the proposal" />
                 <Group align="flex-end" gap="xs" wrap="nowrap">
-                    <Select label="Format" data={MODES} value={mode} onChange={(v) => v && setMode(v)} disabled={busy} allowDeselect={false} style={{ flex: 1 }} />
-                    <Button leftSection={<IconWand size={16} />} disabled={busy} onClick={() => run("Writing proposal…", () => api.writeProposal(draft.id, mode))}>
-                        {generated ? "Rewrite" : "Write"}
+                    <Select label="Format" data={MODES} value={mode} onChange={(v) => v && setMode(v)} disabled={locked} allowDeselect={false} style={{ flex: 1 }} />
+                    <Button leftSection={<IconWand size={16} />} disabled={locked} onClick={() => run("Starting to write…", () => startWrite(draft.id, mode))}>
+                        {running ? "Writing…" : generated ? "Rewrite" : "Write"}
                     </Button>
                 </Group>
+                {running ? (
+                    <Alert color="blue" p="xs" mt="xs" icon={<Loader size={14} />} role="status">
+                        Wizz is writing the proposal and putting it into {doc ? "its Google Doc" : "a Google Doc"}
+                        {writing.startedAt ? ` (started ${relativeTime(writing.startedAt)})` : ""}.{" "}
+                        {writing.style === "descriptive" && writing.mode === "full" ? "A descriptive proposal takes several minutes." : "This usually takes 1–2 minutes."} You
+                        can leave this page: Wizz keeps writing, and the proposal appears here when it is ready.
+                    </Alert>
+                ) : null}
+                {lastFailed && !busy ? (
+                    <Alert color="red" p="xs" mt="xs" role="alert">
+                        The last write did not finish: {writing.error || "Wizz could not write the proposal."} Write it again.
+                    </Alert>
+                ) : null}
+                {docFailed && !busy ? (
+                    <Alert color="orange" p="xs" mt="xs">
+                        The proposal is written, but its Google Doc could not be {doc ? "updated" : "made"}: {writing.docError}
+                    </Alert>
+                ) : null}
                 {generated && !generated.current ? (
                     <Alert color="yellow" p="xs" mt="xs">
                         Details changed after this version was written.
@@ -296,12 +343,12 @@ function Review({ draft, busy, run }) {
                         </Button>
                     ) : null}
                     {!doc?.current || doc.source !== "template" ? (
-                        <Button variant="default" leftSection={<IconFileDescription size={16} />} disabled={busy} fullWidth onClick={() => run("Creating Google Doc…", () => api.createProposalDoc(draft.id, "template"))}>
+                        <Button variant="default" leftSection={<IconFileDescription size={16} />} disabled={locked} fullWidth onClick={() => run("Creating Google Doc…", () => api.createProposalDoc(draft.id, "template"))}>
                             Create from template
                         </Button>
                     ) : null}
-                    {generated?.current && (!doc?.current || doc.source !== "generated") ? (
-                        <Button variant="default" leftSection={<IconFileExport size={16} />} disabled={busy} fullWidth onClick={() => run("Creating Google Doc…", () => api.createProposalDoc(draft.id, "generated"))}>
+                    {generated?.current && !docFresh ? (
+                        <Button variant="default" leftSection={<IconFileExport size={16} />} disabled={locked} fullWidth onClick={() => run("Creating Google Doc…", () => api.createProposalDoc(draft.id, "generated"))}>
                             Export written draft
                         </Button>
                     ) : null}
@@ -327,8 +374,11 @@ const SectionTitle = ({ icon: SIcon, title, right = null }) => (
 
 function DraftChat({ draft, busy, run, onDone }) {
     const [message, setMessage] = useState("");
+    // The server refuses chat edits while Wizz writes this proposal.
+    const running = isWriting(draft);
+    const locked = busy || running;
     const send = () => {
-        if (message.trim())
+        if (message.trim() && !locked)
             run("Wizz is working…", () => api.chatProposal(draft.id, { message: message.trim(), revision: draft.revision }), () => {
                 setMessage("");
                 onDone?.();
@@ -337,6 +387,11 @@ function DraftChat({ draft, busy, run, onDone }) {
     return (
         <Card>
             <SectionTitle icon={IconMessageChatbot} title="Ask Wizz about this draft" />
+            {running ? (
+                <Alert color="blue" p="xs" mb="sm" role="status">
+                    Wizz is writing this proposal. You can ask about it when it is ready.
+                </Alert>
+            ) : null}
             {!draft.chat?.length ? (
                 <Text size="sm" c="dimmed" mb="sm">
                     Paste a brief or ask Wizz to update a detail — for example “Set the site count to two and add email alerts.”
@@ -368,7 +423,7 @@ function DraftChat({ draft, busy, run, onDone }) {
                         placeholder="Message Wizz…"
                         aria-label="Message"
                         value={message}
-                        disabled={busy}
+                        disabled={locked}
                         onChange={(event) => setMessage(event.currentTarget.value)}
                         onKeyDown={(event) => {
                             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -377,7 +432,7 @@ function DraftChat({ draft, busy, run, onDone }) {
                             }
                         }}
                     />
-                    <ActionIcon type="submit" variant="filled" radius="xl" size={36} disabled={busy || !message.trim()} aria-label="Send">
+                    <ActionIcon type="submit" variant="filled" radius="xl" size={36} disabled={locked || !message.trim()} aria-label="Send">
                         <IconArrowUp size={19} stroke={2.2} />
                     </ActionIcon>
                 </div>
@@ -406,6 +461,11 @@ function DraftView({ draft, busy, run }) {
                 {deferred ? (
                     <Badge variant="light" color="orange">
                         {deferred} to confirm
+                    </Badge>
+                ) : null}
+                {isWriting(draft) ? (
+                    <Badge variant="light" color="blue">
+                        Writing…
                     </Badge>
                 ) : null}
                 {draft.updatedAt ? (
@@ -606,6 +666,42 @@ export default function ProposalsPage() {
             });
         return () => abort.abort();
     }, [reload]);
+    // A fetched draft replaces the one in state, unless state already holds a newer revision (a save that finished
+    // meanwhile; a background write never changes the revision, so the next check still picks its end up).
+    const mergeDraft = (fresh) =>
+        setDrafts((items) => (items || []).map((item) => (item.id === fresh.id && !(item.revision > fresh.revision) ? fresh : item)));
+    // Every draft Wizz is writing in the background (the open one, or rows in the list): check them every few seconds
+    // until each write ends.
+    const writingIds = (drafts || [])
+        .filter(isWriting)
+        .map((item) => item.id)
+        .sort()
+        .join(",");
+    useEffect(() => {
+        if (!writingIds) return undefined;
+        const ids = writingIds.split(",");
+        const abort = new AbortController();
+        let timer = 0;
+        const check = async () => {
+            await Promise.all(
+                ids.map(async (id) => {
+                    try {
+                        const fresh = await api.getProposal(id, abort.signal);
+                        if (!abort.signal.aborted && fresh?.id) mergeDraft(fresh);
+                    } catch (error) {
+                        // Deleted meanwhile: drop it. Anything else (a passing network problem): try again on the next tick.
+                        if (!abort.signal.aborted && toApiError(error).status === 404) setDrafts((items) => (items || []).filter((item) => item.id !== id));
+                    }
+                })
+            );
+            if (!abort.signal.aborted) timer = window.setTimeout(check, POLL_MS);
+        };
+        timer = window.setTimeout(check, POLL_MS);
+        return () => {
+            abort.abort();
+            window.clearTimeout(timer);
+        };
+    }, [writingIds]);
     const run = async (label, operation, onDone) => {
         if (busy || conflict) return;
         setBusy(label);
@@ -615,8 +711,21 @@ export default function ProposalsPage() {
             setDrafts((items) => [saved, ...(items || []).filter((item) => item.id !== saved.id)]);
             onDone?.(saved);
         } catch (error) {
+            const e = toApiError(error);
+            if (e.code === "WRITE_RUNNING" && draftId) {
+                // Wizz is writing this draft (started on another device or in Admin): follow that write instead, so the
+                // page locks and shows its progress.
+                try {
+                    const fresh = await api.getProposal(draftId);
+                    if (fresh?.id) mergeDraft(fresh);
+                    if (isWriting(fresh)) return;
+                } catch {
+                    // could not read it: show the message below
+                }
+            }
             setProblem(friendlyMessage(error));
-            setConflict(toApiError(error).status === 409);
+            // 409 WRITE_RUNNING is Wizz still writing this draft (try again when it is ready), not an edit conflict.
+            setConflict(e.status === 409 && e.code !== "WRITE_RUNNING");
         } finally {
             setBusy("");
         }
