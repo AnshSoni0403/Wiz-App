@@ -12,8 +12,9 @@ const TAB_BAR_RETURN_MS = 400;
  * Message composer in the prompt-kit "PromptInput" style: one rounded container with the text area on top and an
  * actions row underneath (extra controls on the left, send on the right). Enter sends, Shift+Enter adds a line,
  * max 4000 characters (the count only appears near the limit). `voiceControl` is optional (currently unused).
+ * `tools` go on the left of the actions row (the attach button that saves a file to the knowledge base).
  */
-const Composer = forwardRef(({ onSend, disabled = false, busy = false, voiceControl = null, placeholder = "Ask Wizz anything…" }, ref) => {
+const Composer = forwardRef(({ onSend, disabled = false, busy = false, voiceControl = null, tools = null, placeholder = "Ask Wizz anything…" }, ref) => {
     const [text, setText] = useState("");
     const [typing, setTyping] = useState(false);
     const areaRef = useRef(null);
@@ -90,7 +91,9 @@ const Composer = forwardRef(({ onSend, disabled = false, busy = false, voiceCont
                     onBlur={onBlur}
                 />
                 <div className="composer__actions">
-                    <div className="composer__tools" />
+                    <div className="composer__tools" onClick={(e) => e.stopPropagation()}>
+                        {tools}
+                    </div>
                     {/* ChatGPT-style: the voice orb sits where Send is while the box is empty; typing brings Send back. */}
                     {voiceControl && !trimmed && !busy ? (
                         voiceControl

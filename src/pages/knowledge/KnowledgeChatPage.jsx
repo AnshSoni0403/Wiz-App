@@ -1,9 +1,10 @@
 import { ActionIcon, Alert, Button, Group, Skeleton, Stack, Text, Tooltip } from "@mantine/core";
-import { IconAlertTriangle, IconArrowDown, IconEdit, IconInfoCircle, IconMenu2 } from "@tabler/icons-react";
+import { IconAlertTriangle, IconArrowDown, IconEdit, IconInfoCircle, IconMenu2, IconPaperclip } from "@tabler/icons-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import VoiceOrb from "../../components/knowledge/VoiceOrb";
 import Composer from "../../components/knowledge/Composer";
+import SaveToKbSheet from "../../components/knowledge/SaveToKbSheet";
 import HistoryDrawer from "../../components/knowledge/HistoryDrawer";
 import Welcome from "../../components/knowledge/Welcome";
 import { AssistantMessage, TypingIndicator, UserMessage } from "../../components/knowledge/Message";
@@ -57,6 +58,9 @@ const KnowledgeChatPage = () => {
     const [loadError, setLoadError] = useState(null);
     const [aiOff, setAiOff] = useState(wizz?.aiConfigured === false);
     const [historyOpen, setHistoryOpen] = useState(false);
+    // A file picked with the attach button, while the "Save to knowledge base" sheet is open.
+    const [saveFile, setSaveFile] = useState(null);
+    const fileInputRef = useRef(null);
     const [historyKey, setHistoryKey] = useState(0);
     // Research runs seen to finish here: runId -> { status, phase: "loading" | "missing" }.
     const [settledRuns, setSettledRuns] = useState(() => new Map());
@@ -490,8 +494,34 @@ const KnowledgeChatPage = () => {
                         </Group>
                     </Alert>
                 ) : null}
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    hidden
+                    accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt"
+                    onChange={(e) => {
+                        const picked = e.currentTarget.files?.[0] || null;
+                        e.currentTarget.value = "";
+                        if (picked) setSaveFile(picked);
+                    }}
+                />
                 <Composer
                     ref={composerRef}
+                    tools={
+                        <Tooltip label="Save a file to the knowledge base">
+                            <ActionIcon
+                                variant="subtle"
+                                color="gray"
+                                radius="xl"
+                                size={34}
+                                aria-label="Save a file to the knowledge base"
+                                disabled={loadingConversation}
+                                onClick={() => fileInputRef.current?.click()}
+                            >
+                                <IconPaperclip size={18} />
+                            </ActionIcon>
+                        </Tooltip>
+                    }
                     onSend={(text) => {
                         voiceRef.current?.reset();
                         return send(text);
@@ -510,6 +540,23 @@ const KnowledgeChatPage = () => {
                     }
                 />
             </div>
+
+            <SaveToKbSheet
+                open={Boolean(saveFile)}
+                file={saveFile}
+                onClose={() => setSaveFile(null)}
+                onSaved={(data) => {
+                    setSaveFile(null);
+                    const r = data?.result || {};
+                    const where = { drive: "Google Drive", drive_uploads: "Google Drive (Wizz uploads)", kb: "the knowledge base" }[r.savedTo] || (data?.destination === "drive" ? "Google Drive" : "the knowledge base");
+                    const lines = [`✅ Saved **${r.title || data?.suggestedName || "the file"}** to ${where}: ${r.path || ""}`];
+                    if (r.driveUrl) lines.push(`[Open in Drive](${r.driveUrl})`);
+                    if (r.itemId) lines.push("Wizz can use it in answers now.");
+                    for (const p of r.problems || []) lines.push(`_${p}_`);
+                    stickRef.current = true;
+                    setMessages((list) => [...list, { id: localId(), role: "assistant", text: lines.join("\n\n"), citations: [], media: [], at: new Date().toISOString(), local: true }]);
+                }}
+            />
 
             <HistoryDrawer
                 open={historyOpen}

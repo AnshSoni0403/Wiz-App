@@ -835,3 +835,46 @@ a.media-card:hover {
         padding: 4px 20px 14px;
     }
 }
+
+/* "Save to knowledge base" sheet (components/knowledge/SaveToKbSheet.jsx) */
+.kb-save__file {
+    padding: 10px 12px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: 12px;
+}
+.kb-save__list {
+    max-height: 14rem;
+    overflow-y: auto;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: 10px;
+}
+.kb-save__row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: var(--mantine-font-size-sm);
+}
+.kb-save__row + .kb-save__row {
+    border-top: 1px solid var(--mantine-color-default-border);
+}
+.kb-save__row:hover,
+.kb-save__row:focus-visible {
+    background: var(--mantine-color-default-hover);
+}
+.kb-save__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.kb-save__chev {
+    opacity: 0.5;
+    flex-shrink: 0;
+}
+.kb-save__crumbs {
+    flex-wrap: wrap;
+}
