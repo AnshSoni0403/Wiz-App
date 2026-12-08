@@ -39,6 +39,15 @@ const taskRoutes = [
     route(["DELETE"], "wizz/me/whatsapp"),
     route(["POST"], "wizz/me/telegram-code"),
     route(["DELETE"], "wizz/me/telegram"),
+    // Saving a file from the chat to the knowledge base / Drive (📎): folder menu, new folder, the upload (small
+    // files in one request, bigger ones in pieces under this proxy's body limit), then save or cancel.
+    route(["GET", "POST"], "wizz/kb-folders"),
+    route(["POST"], "wizz/kb-uploads"),
+    route(["POST"], "wizz/kb-uploads/parts"),
+    route(["PUT"], "wizz/kb-uploads/parts/[a-f\\d]{32}"),
+    route(["POST"], "wizz/kb-uploads/parts/[a-f\\d]{32}/finish"),
+    route(["GET", "DELETE"], `wizz/kb-uploads/${ID}`),
+    route(["POST"], `wizz/kb-uploads/${ID}/commit`),
 ];
 // Evidence downloads are files (images, PDFs, ...), not JSON.
 const taskAttachmentPath = new RegExp(`^/api/v1/tasks/${ID}/attachments/${ID}$`);

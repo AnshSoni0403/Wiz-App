@@ -210,14 +210,17 @@ const KbFolderTree = ({ selectedId, onSelect, onMeta, onError }) => {
     return (
         <div className="kb-tree" role="tree" aria-label="Knowledge base folders">
             {!root || (root.loading && !root.items) ? (
-                <Group justify="center" p="md">
+                <Group justify="center" gap="xs" p="md">
                     <Loader size="sm" />
+                    <Text size="xs" c="dimmed">
+                        Loading folders…
+                    </Text>
                 </Group>
             ) : root.items.length ? (
                 renderLevel("", 0)
             ) : (
                 <Text size="xs" c="dimmed" p="sm">
-                    No folders yet. Ask the Wizz owner to run a Drive sync.
+                    No folders you can save in. Ask a Wizz owner for access to a Drive folder.
                 </Text>
             )}
         </div>

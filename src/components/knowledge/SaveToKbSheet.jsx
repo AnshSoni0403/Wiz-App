@@ -316,11 +316,6 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
                     ) : (
                         <KbFolderTree key={treeKey} selectedId={selected?.id || ""} onSelect={select} onMeta={onMeta} onError={setError} />
                     )}
-                    {meta && !meta.treeReady ? (
-                        <Text size="xs" c="dimmed">
-                            The folder list isn't ready yet. Ask the Wizz owner to run a Drive sync.
-                        </Text>
-                    ) : null}
                 </Stack>
 
                 <TextInput
