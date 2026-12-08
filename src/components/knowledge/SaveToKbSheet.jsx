@@ -1,35 +1,57 @@
-import { Alert, Anchor, Breadcrumbs, Button, Group, Loader, Progress, SegmentedControl, Stack, Text, TextInput, Textarea, UnstyledButton } from "@mantine/core";
-import { IconBrandGoogleDrive, IconChevronRight, IconDatabase, IconFile, IconFolder, IconFolderPlus, IconMovie, IconPhoto, IconSearch } from "@tabler/icons-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, Badge, Button, Group, Progress, SegmentedControl, Stack, Text, TextInput, Textarea, UnstyledButton } from "@mantine/core";
+import { IconBrandGoogleDrive, IconClock, IconDatabase, IconFile, IconFolder, IconFolderCheck, IconFolderQuestion, IconMovie, IconPhoto, IconSearch, IconX } from "@tabler/icons-react";
+import { useEffect, useRef, useState } from "react";
 import Sheet from "../Sheet";
-import { cancelKbUpload, commitKbUpload, createKbFolder, listKbFolders, searchKbFolders, startKbUpload } from "../../api/kb.api";
+import KbFolderTree from "./KbFolderTree";
+import { cancelKbUpload, commitKbUpload, searchKbFolders, startKbUpload } from "../../api/kb.api";
 import { friendlyMessage, toApiError } from "../../utils/errors";
 
 const sizeLabel = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const fileIcon = (type) => (type?.startsWith("image/") ? IconPhoto : type?.startsWith("video/") ? IconMovie : IconFile);
 const MAX_BYTES = 200 * 1024 * 1024;
 
+// Folders this browser saved into last (shortcuts only: the server checks access again on save).
+const RECENT_KEY = "wizz.kb.recentFolders";
+const RECENT_MAX = 4;
+const readRecent = () => {
+    try {
+        const list = JSON.parse(window.localStorage.getItem(RECENT_KEY) || "[]");
+        return Array.isArray(list) ? list.filter((f) => f && typeof f.id === "string" && f.canSave).slice(0, RECENT_MAX) : [];
+    } catch {
+        return [];
+    }
+};
+const rememberFolder = (f) => {
+    try {
+        const keep = { id: f.id, label: f.label, path: f.path, classification: f.classification || "", canSave: true, canCreate: Boolean(f.canCreate) };
+        const list = [keep, ...readRecent().filter((x) => x.id !== f.id)].slice(0, RECENT_MAX);
+        window.localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+    } catch {
+        /* private mode / storage full: no shortcuts */
+    }
+};
+
 /**
  * "Save to knowledge base" for a file attached in chat. The file is sent at once (with progress) while the member
- * picks: Google Drive or knowledge base only → a folder from the knowledge-base tree (browse, search, or make a new
- * subfolder) → the file name → an optional description. A file with the same name already in that folder asks:
- * replace it, or keep both. Closing without saving discards the uploaded file.
+ * picks: Google Drive or knowledge base only → a folder from the knowledge-base tree (expand, tap to pick, make a
+ * subfolder in place, recent folders, search) → the file name → an optional description. A file with the same name
+ * already in that folder asks: replace it, or keep both. Closing without saving discards the uploaded file.
  */
 const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
     const [upload, setUpload] = useState(null);
     const [progress, setProgress] = useState(0);
     const [destination, setDestination] = useState("drive");
-    const [level, setLevel] = useState(null);
-    const [folderId, setFolderId] = useState("");
-    const [loadingLevel, setLoadingLevel] = useState(false);
+    const [meta, setMeta] = useState(null);
+    const [selected, setSelected] = useState(null);
+    const [recent, setRecent] = useState([]);
     const [query, setQuery] = useState("");
     const [results, setResults] = useState(null);
-    const [newFolder, setNewFolder] = useState(null);
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
     const [conflict, setConflict] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
+    const [treeKey, setTreeKey] = useState(0);
     const uploadRef = useRef(null);
     const savedRef = useRef(false);
 
@@ -41,14 +63,15 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
         if (!open || !file) return undefined;
         setUpload(null);
         setProgress(0);
-        setFolderId("");
+        setSelected(null);
+        setRecent(readRecent());
         setQuery("");
         setResults(null);
-        setNewFolder(null);
         setDescription("");
         setConflict(null);
         setError(null);
         setName(file.name || "");
+        setTreeKey((k) => k + 1);
         savedRef.current = false;
         if (tooBig) return undefined;
         const controller = new AbortController();
@@ -70,29 +93,6 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
         };
     }, [open, file, tooBig]);
 
-    const loadLevel = useCallback((id) => {
-        const controller = new AbortController();
-        setLoadingLevel(true);
-        listKbFolders(id, { signal: controller.signal })
-            .then((data) => {
-                setLevel(data);
-                if (!data?.driveReady) setDestination("kb");
-            })
-            .catch((err) => {
-                if (toApiError(err).kind !== "cancelled") setError(err);
-            })
-            .finally(() => {
-                if (!controller.signal.aborted) setLoadingLevel(false);
-            });
-        return controller;
-    }, []);
-
-    useEffect(() => {
-        if (!open) return undefined;
-        const c = loadLevel(folderId);
-        return () => c.abort();
-    }, [open, folderId, loadLevel]);
-
     // Folder search (debounced).
     useEffect(() => {
         const q = query.trim();
@@ -112,30 +112,20 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
         };
     }, [open, query]);
 
-    const openFolder = (id) => {
-        setFolderId(id || "");
+    const onMeta = (m) => {
+        setMeta(m);
+        if (!m.driveReady) setDestination("kb");
+    };
+
+    const select = (f) => {
+        if (!f?.canSave) return;
+        setSelected(f);
+        setConflict(null);
         setQuery("");
         setResults(null);
-        setNewFolder(null);
-        setConflict(null);
     };
 
-    const makeFolder = async () => {
-        const n = (newFolder || "").trim();
-        if (!n) return;
-        setBusy(true);
-        setError(null);
-        try {
-            const r = await createKbFolder(folderId, n);
-            openFolder(r?.folder?.id);
-        } catch (err) {
-            setError(err);
-        } finally {
-            setBusy(false);
-        }
-    };
-
-    const canSave = Boolean(upload?.id && level?.canSaveHere && name.trim() && !busy);
+    const canSave = Boolean(upload?.id && selected?.canSave && name.trim() && !busy);
 
     const save = async (onConflict) => {
         if (!canSave) return;
@@ -144,12 +134,13 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
         try {
             const data = await commitKbUpload(upload.id, {
                 destination,
-                folderId,
+                folderId: selected.id,
                 name: onConflict === "keep_both" && conflict?.freeName ? conflict.freeName : name.trim(),
                 description: description.trim(),
                 ...(onConflict ? { onConflict } : {}),
             });
             savedRef.current = true;
+            rememberFolder(selected);
             onSaved?.(data);
         } catch (err) {
             const e = toApiError(err);
@@ -161,8 +152,7 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
     };
 
     const FileIcon = fileIcon(file?.type);
-    const here = level?.folder;
-    const rows = results || (loadingLevel ? [] : level?.children) || [];
+    const shortcuts = recent.filter((f) => f.id !== selected?.id);
 
     return (
         <Sheet
@@ -171,13 +161,18 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
             onClose={onClose}
             busy={busy}
             footer={
-                <Group justify="flex-end" gap="sm">
-                    <Button variant="default" onClick={onClose} disabled={busy}>
-                        Cancel
-                    </Button>
-                    <Button onClick={() => save(null)} loading={busy} disabled={!canSave || Boolean(conflict)}>
-                        Save
-                    </Button>
+                <Group justify="space-between" gap="sm" wrap="nowrap">
+                    <Text size="xs" c="dimmed" truncate style={{ minWidth: 0 }}>
+                        {selected ? `→ ${selected.path}` : "Pick a folder"}
+                    </Text>
+                    <Group gap="sm" wrap="nowrap">
+                        <Button variant="default" onClick={onClose} disabled={busy}>
+                            Cancel
+                        </Button>
+                        <Button onClick={() => save(null)} loading={busy} disabled={!canSave || Boolean(conflict)}>
+                            Save
+                        </Button>
+                    </Group>
                 </Group>
             }
         >
@@ -217,7 +212,7 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
                         data={[
                             {
                                 value: "drive",
-                                disabled: level ? !level.driveReady : false,
+                                disabled: meta ? !meta.driveReady : false,
                                 label: (
                                     <Group gap={6} justify="center" wrap="nowrap">
                                         <IconBrandGoogleDrive size={16} /> Google Drive
@@ -241,87 +236,91 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
                     </Text>
                 </Stack>
 
-                <Stack gap={6}>
+                <Stack gap={8}>
                     <Text size="sm" fw={500}>
                         Folder
                     </Text>
-                    <Breadcrumbs separator="›" separatorMargin={4} className="kb-save__crumbs">
-                        <Anchor component="button" type="button" size="sm" onClick={() => openFolder("")}>
-                            Knowledge base
-                        </Anchor>
-                        {(level?.breadcrumb || []).map((b) => (
-                            <Anchor key={b.id} component="button" type="button" size="sm" onClick={() => openFolder(b.id)}>
-                                {b.label}
-                            </Anchor>
-                        ))}
-                    </Breadcrumbs>
+
+                    <div className={`kb-save__target${selected ? " is-set" : ""}`} aria-live="polite">
+                        {selected ? <IconFolderCheck size={22} stroke={1.6} /> : <IconFolderQuestion size={22} stroke={1.6} />}
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                            <Text size="sm" fw={600} truncate>
+                                {selected ? selected.label : "No folder picked yet"}
+                            </Text>
+                            <Text size="xs" c="dimmed" truncate>
+                                {selected ? selected.path : "Tap a folder below. Use the folder-plus button to make a new one."}
+                            </Text>
+                        </div>
+                        {selected?.classification ? (
+                            <Badge size="sm" variant="light" className="kb-save__badge">
+                                {selected.classification}
+                            </Badge>
+                        ) : null}
+                    </div>
+
+                    {shortcuts.length && !results ? (
+                        <Group gap={6} wrap="wrap">
+                            <IconClock size={14} className="kb-save__recent-icon" aria-hidden />
+                            {shortcuts.map((f) => (
+                                <Button key={f.id} size="compact-xs" variant="light" color="gray" leftSection={<IconFolder size={12} />} onClick={() => select(f)} title={f.path}>
+                                    {f.label}
+                                </Button>
+                            ))}
+                        </Group>
+                    ) : null}
+
                     <TextInput
                         size="sm"
                         leftSection={<IconSearch size={14} />}
-                        placeholder="Search folders"
+                        rightSection={
+                            query ? (
+                                <UnstyledButton onClick={() => setQuery("")} aria-label="Clear search" style={{ display: "flex" }}>
+                                    <IconX size={14} />
+                                </UnstyledButton>
+                            ) : null
+                        }
+                        placeholder="Find a folder by name"
                         value={query}
                         onChange={(e) => setQuery(e.currentTarget.value)}
-                        aria-label="Search folders"
+                        aria-label="Find a folder by name"
                     />
-                    <div className="kb-save__list" role="list">
-                        {loadingLevel && !results ? (
-                            <Group justify="center" p="sm">
-                                <Loader size="sm" />
-                            </Group>
-                        ) : null}
-                        {rows.map((f) => (
-                            <UnstyledButton key={f.id} className="kb-save__row" role="listitem" onClick={() => openFolder(f.id)}>
-                                <IconFolder size={18} stroke={1.6} />
-                                <span className="kb-save__label">{results ? f.path : f.label}</span>
-                                {f.hasChildren || results ? <IconChevronRight size={16} className="kb-save__chev" /> : null}
-                            </UnstyledButton>
-                        ))}
-                        {!loadingLevel && !results && level && !level.children.length ? (
-                            <Text size="xs" c="dimmed" p="xs">
-                                {level.treeReady ? "No folders inside." : "The folder list isn't ready yet. Ask the Wizz owner to run a Drive sync."}
-                            </Text>
-                        ) : null}
-                        {results && !results.length ? (
-                            <Text size="xs" c="dimmed" p="xs">
-                                No folder matches “{query.trim()}”.
-                            </Text>
-                        ) : null}
-                    </div>
-                    {level?.canCreateHere && !results ? (
-                        newFolder === null ? (
-                            <Button variant="subtle" size="xs" leftSection={<IconFolderPlus size={14} />} onClick={() => setNewFolder("")} style={{ alignSelf: "flex-start" }}>
-                                New folder in {here?.label}
-                            </Button>
-                        ) : (
-                            <Group gap="xs" wrap="nowrap">
-                                <TextInput
-                                    size="sm"
-                                    style={{ flex: 1 }}
-                                    placeholder="Folder name"
-                                    value={newFolder}
-                                    maxLength={100}
-                                    autoFocus
-                                    onChange={(e) => setNewFolder(e.currentTarget.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === "Enter") {
-                                            e.preventDefault();
-                                            makeFolder();
-                                        }
-                                    }}
-                                    aria-label="New folder name"
-                                />
-                                <Button size="sm" onClick={makeFolder} disabled={!newFolder.trim() || busy}>
-                                    Create
-                                </Button>
-                                <Button size="sm" variant="default" onClick={() => setNewFolder(null)} aria-label="Cancel new folder">
-                                    ✕
-                                </Button>
-                            </Group>
-                        )
+
+                    {results ? (
+                        <div className="kb-save__list" role="list">
+                            {results.map((f) => (
+                                <UnstyledButton
+                                    key={f.id}
+                                    className={`kb-save__row${f.canSave ? "" : " is-disabled"}`}
+                                    role="listitem"
+                                    onClick={() => select(f)}
+                                    disabled={!f.canSave}
+                                    title={f.canSave ? f.path : "Files go in a folder inside this one"}
+                                >
+                                    <IconFolder size={18} stroke={1.6} />
+                                    <span className="kb-save__label">
+                                        <Text span size="sm" fw={500}>
+                                            {f.label}
+                                        </Text>
+                                        <Text span size="xs" c="dimmed" display="block" truncate>
+                                            {f.path}
+                                        </Text>
+                                    </span>
+                                </UnstyledButton>
+                            ))}
+                            {!results.length ? (
+                                <Text size="xs" c="dimmed" p="xs">
+                                    No folder matches “{query.trim()}”.
+                                </Text>
+                            ) : null}
+                        </div>
+                    ) : (
+                        <KbFolderTree key={treeKey} selectedId={selected?.id || ""} onSelect={select} onMeta={onMeta} onError={setError} />
+                    )}
+                    {meta && !meta.treeReady ? (
+                        <Text size="xs" c="dimmed">
+                            The folder list isn't ready yet. Ask the Wizz owner to run a Drive sync.
+                        </Text>
                     ) : null}
-                    <Text size="xs" c={level?.canSaveHere ? "teal" : "dimmed"}>
-                        {level?.canSaveHere ? `Saving in ${here?.path}${here?.classification ? ` · ${here.classification}` : ""}` : "Open the folder the file belongs in."}
-                    </Text>
                 </Stack>
 
                 <TextInput
@@ -332,7 +331,7 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
                         setName(e.currentTarget.value);
                         setConflict(null);
                     }}
-                    description="The file type is kept automatically."
+                    description="Already filled in; change it only if you want. The file type is kept."
                 />
                 <Textarea
                     label="Description"

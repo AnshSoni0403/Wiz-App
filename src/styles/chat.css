@@ -878,3 +878,140 @@ a.media-card:hover {
 .kb-save__crumbs {
     flex-wrap: wrap;
 }
+.kb-save__row.is-disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+.kb-save__row.is-disabled:hover {
+    background: none;
+}
+
+/* Picked folder ("Save in …") */
+.kb-save__target {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px dashed var(--mantine-color-default-border);
+    border-radius: 12px;
+    color: var(--mantine-color-dimmed);
+}
+.kb-save__target.is-set {
+    border-style: solid;
+    border-color: var(--mantine-primary-color-light-color);
+    background: var(--mantine-primary-color-light);
+    color: var(--mantine-primary-color-light-color);
+}
+.kb-save__target.is-set .mantine-Text-root:first-of-type {
+    color: var(--mantine-color-text);
+}
+.kb-save__badge {
+    flex-shrink: 0;
+    max-width: 45%;
+}
+.kb-save__recent-icon {
+    color: var(--mantine-color-dimmed);
+}
+
+/* Folder tree (components/knowledge/KbFolderTree.jsx) */
+.kb-tree {
+    max-height: min(20rem, 45vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: 10px;
+}
+.kb-tree__row,
+.kb-tree__add,
+.kb-tree__note {
+    --indent: calc(var(--depth, 0) * 20px);
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 40px;
+    padding-left: var(--indent);
+    border-radius: 8px;
+    /* guide lines for each level */
+    background-image: repeating-linear-gradient(
+        to right,
+        transparent 0 13px,
+        var(--mantine-color-default-border) 13px 14px,
+        transparent 14px 20px
+    );
+    background-size: var(--indent) 100%;
+    background-repeat: no-repeat;
+}
+.kb-tree__add {
+    gap: 6px;
+    padding-right: 4px;
+}
+.kb-tree__note {
+    min-height: 30px;
+    padding-left: calc(var(--indent) + 34px);
+}
+.kb-tree__row:hover {
+    background-color: var(--mantine-color-default-hover);
+}
+.kb-tree__row.is-selected {
+    background-color: var(--mantine-primary-color-light);
+}
+.kb-tree__toggle svg {
+    transition: transform 0.15s ease;
+}
+.kb-tree__toggle.is-open svg {
+    transform: rotate(90deg);
+}
+.kb-tree__toggle-space {
+    width: 22px;
+    flex-shrink: 0;
+}
+.kb-tree__main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 6px;
+    border-radius: 6px;
+    font-size: var(--mantine-font-size-sm);
+}
+.kb-tree__main:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: -2px;
+}
+.kb-tree__icon {
+    flex-shrink: 0;
+    color: var(--mantine-color-yellow-6);
+}
+.kb-tree__row.is-browse .kb-tree__icon {
+    color: var(--mantine-color-dimmed);
+}
+.kb-tree__row.is-browse .kb-tree__label {
+    color: var(--mantine-color-dimmed);
+}
+.kb-tree__row.is-selected .kb-tree__label {
+    font-weight: 600;
+}
+.kb-tree__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+}
+.kb-tree__check {
+    flex-shrink: 0;
+    color: var(--mantine-primary-color-filled);
+}
+.kb-tree__plus {
+    flex-shrink: 0;
+    opacity: 0.55;
+}
+.kb-tree__row:hover .kb-tree__plus,
+.kb-tree__row.is-selected .kb-tree__plus,
+.kb-tree__plus:focus-visible {
+    opacity: 1;
+}
