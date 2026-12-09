@@ -73,6 +73,9 @@ export const startKbUpload = async (file, { onProgress, signal } = {}) => {
     body.append("file", file, file.name);
     return unwrap(
         await api.post(W.KB_UPLOADS, body, {
+            // The client defaults to JSON, which makes axios turn FormData into JSON text (no file arrives). As
+            // multipart, the browser sends the file and sets the boundary itself.
+            headers: { "Content-Type": "multipart/form-data" },
             timeout: 5 * 60 * 1000,
             signal,
             onUploadProgress: (e) => (onProgress && e.total ? onProgress(Math.round((e.loaded / e.total) * 100)) : undefined),
