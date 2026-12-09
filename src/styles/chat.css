@@ -837,6 +837,15 @@ a.media-card:hover {
 }
 
 /* "Save to knowledge base" sheet (components/knowledge/SaveToKbSheet.jsx) */
+.kb-save,
+.kb-save > * {
+    min-width: 0;
+    max-width: 100%;
+}
+.kb-save__dest .mantine-SegmentedControl-label {
+    white-space: normal;
+    line-height: 1.2;
+}
 .kb-save__file {
     padding: 10px 12px;
     border: 1px solid var(--mantine-color-default-border);

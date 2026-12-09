@@ -52,17 +52,40 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
     const [treeKey, setTreeKey] = useState(0);
+    const [uploadError, setUploadError] = useState(null);
     const uploadRef = useRef(null);
+    const sendingRef = useRef(null); // the running upload: a promise of the upload (null when it failed)
+    const controllerRef = useRef(null);
     const savedRef = useRef(false);
+    const nameTouchedRef = useRef(false);
 
     const media = /^(image|video|audio)\//.test(file?.type || "");
     const tooBig = (file?.size || 0) > MAX_BYTES;
 
+    const send = () => {
+        controllerRef.current?.abort();
+        const controller = new AbortController();
+        controllerRef.current = controller;
+        setUpload(null);
+        setUploadError(null);
+        setProgress(0);
+        sendingRef.current = startKbUpload(file, { onProgress: setProgress, signal: controller.signal })
+            .then((u) => {
+                if (controller.signal.aborted) return null;
+                uploadRef.current = u;
+                setUpload(u);
+                if (!nameTouchedRef.current) setName(u?.suggestedName || file.name || "");
+                return u;
+            })
+            .catch((err) => {
+                if (toApiError(err).kind !== "cancelled" && !controller.signal.aborted) setUploadError(err);
+                return null;
+            });
+    };
+
     // Send the file as soon as the sheet opens.
     useEffect(() => {
         if (!open || !file) return undefined;
-        setUpload(null);
-        setProgress(0);
         setSelected(null);
         setRecent(readRecent());
         setQuery("");
@@ -73,24 +96,20 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
         setName(file.name || "");
         setTreeKey((k) => k + 1);
         savedRef.current = false;
+        nameTouchedRef.current = false;
+        uploadRef.current = null;
+        sendingRef.current = null;
         if (tooBig) return undefined;
-        const controller = new AbortController();
-        startKbUpload(file, { onProgress: setProgress, signal: controller.signal })
-            .then((u) => {
-                uploadRef.current = u;
-                setUpload(u);
-                setName(u?.suggestedName || file.name || "");
-            })
-            .catch((err) => {
-                if (toApiError(err).kind !== "cancelled") setError(err);
-            });
+        send();
         return () => {
-            controller.abort();
+            controllerRef.current?.abort();
+            controllerRef.current = null;
             // Closed without saving: drop the uploaded file on the server.
             const u = uploadRef.current;
             uploadRef.current = null;
             if (u?.id && !savedRef.current) cancelKbUpload(u.id).catch(() => {});
         };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, file, tooBig]);
 
     // Folder search (debounced).
@@ -125,14 +144,18 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
         setResults(null);
     };
 
-    const canSave = Boolean(upload?.id && selected?.canSave && name.trim() && !busy);
+    // Save works while the file is still uploading: it waits for the upload, then saves.
+    const canSave = Boolean(selected?.canSave && name.trim() && !busy && !tooBig && !uploadError);
+    const waiting = busy && !upload;
 
     const save = async (onConflict) => {
         if (!canSave) return;
         setBusy(true);
         setError(null);
         try {
-            const data = await commitKbUpload(upload.id, {
+            const u = uploadRef.current || (await sendingRef.current);
+            if (!u?.id) return; // upload failed or was stopped: the footer offers "Upload again"
+            const data = await commitKbUpload(u.id, {
                 destination,
                 folderId: selected.id,
                 name: onConflict === "keep_both" && conflict?.freeName ? conflict.freeName : name.trim(),
@@ -161,22 +184,39 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
             onClose={onClose}
             busy={busy}
             footer={
-                <Group justify="space-between" gap="sm" wrap="nowrap">
-                    <Text size="xs" c="dimmed" truncate style={{ minWidth: 0 }}>
-                        {selected ? `→ ${selected.path}` : "Pick a folder"}
-                    </Text>
-                    <Group gap="sm" wrap="nowrap">
-                        <Button variant="default" onClick={onClose} disabled={busy}>
-                            Cancel
-                        </Button>
-                        <Button onClick={() => save(null)} loading={busy} disabled={!canSave || Boolean(conflict)}>
-                            Save
-                        </Button>
+                <Stack gap={6}>
+                    {uploadError ? (
+                        <Text size="xs" c="red">
+                            The file didn’t upload: {friendlyMessage(uploadError)}
+                        </Text>
+                    ) : null}
+                    <Group justify="space-between" gap="sm" wrap="nowrap">
+                        <Text size="xs" c="dimmed" truncate style={{ minWidth: 0, flex: 1 }}>
+                            {!selected
+                                ? "Pick a folder above"
+                                : !name.trim()
+                                  ? "Type a file name"
+                                  : upload || tooBig || uploadError
+                                  ? `→ ${selected.path}`
+                                  : `Uploading ${progress}% · → ${selected.path}`}
+                        </Text>
+                        <Group gap="sm" wrap="nowrap" style={{ flexShrink: 0 }}>
+                            <Button variant="default" onClick={onClose} disabled={busy}>
+                                Cancel
+                            </Button>
+                            {uploadError ? (
+                                <Button onClick={send}>Upload again</Button>
+                            ) : (
+                                <Button onClick={() => save(null)} loading={busy && !waiting} disabled={(!canSave && !waiting) || Boolean(conflict)}>
+                                    {waiting ? `Uploading ${progress}%…` : "Save"}
+                                </Button>
+                            )}
+                        </Group>
                     </Group>
-                </Group>
+                </Stack>
             }
         >
-            <Stack gap="md">
+            <Stack gap="md" className="kb-save">
                 <Group gap="sm" wrap="nowrap" className="kb-save__file">
                     <FileIcon size={28} stroke={1.5} />
                     <div style={{ minWidth: 0, flex: 1 }}>
@@ -185,9 +225,9 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
                         </Text>
                         <Text size="xs" c="dimmed">
                             {sizeLabel(file?.size || 0)}
-                            {upload ? " · uploaded" : tooBig ? "" : ` · uploading ${progress}%`}
+                            {upload ? " · uploaded" : tooBig ? "" : uploadError ? " · upload failed" : ` · uploading ${progress}%`}
                         </Text>
-                        {!upload && !tooBig && !error ? <Progress value={progress} size="xs" mt={4} aria-label="Upload progress" /> : null}
+                        {!upload && !tooBig && !uploadError ? <Progress value={progress} size="xs" mt={4} aria-label="Upload progress" /> : null}
                     </div>
                 </Group>
 
@@ -204,6 +244,7 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
                     </Text>
                     <SegmentedControl
                         fullWidth
+                        className="kb-save__dest"
                         value={destination}
                         onChange={(v) => {
                             setDestination(v);
@@ -215,7 +256,7 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
                                 disabled: meta ? !meta.driveReady : false,
                                 label: (
                                     <Group gap={6} justify="center" wrap="nowrap">
-                                        <IconBrandGoogleDrive size={16} /> Google Drive
+                                        <IconBrandGoogleDrive size={16} /> <span>Google Drive</span>
                                     </Group>
                                 ),
                             },
@@ -223,7 +264,7 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
                                 value: "kb",
                                 label: (
                                     <Group gap={6} justify="center" wrap="nowrap">
-                                        <IconDatabase size={16} /> Knowledge base only
+                                        <IconDatabase size={16} /> <span>Wizz only</span>
                                     </Group>
                                 ),
                             },
@@ -323,6 +364,7 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
                     value={name}
                     maxLength={180}
                     onChange={(e) => {
+                        nameTouchedRef.current = true;
                         setName(e.currentTarget.value);
                         setConflict(null);
                     }}
