@@ -1,0 +1,484 @@
+/* SI Partner Workspace: onboarding, project cards, workspace tabs, quote tables, chat, editors. Mobile first. */
+
+/* ---------- layout ---------- */
+.sip-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+}
+
+@media (min-width: 768px) {
+    .sip-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .sip-grid--3 {
+        grid-template-columns: 1fr 1fr 1fr;
+    }
+}
+
+.sip-block__title {
+    letter-spacing: 0.04em;
+    margin: 0;
+}
+
+.sip-empty__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+
+.sip-actionbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+
+.sip-actionbar__primary {
+    flex: 1 1 160px;
+}
+
+.sip-actionbar__status {
+    flex-basis: 100%;
+}
+
+.sip-actionbar--sticky {
+    position: sticky;
+    /* Sticky offsets count from the scroller's padding edge: pull the bar down over the padding, otherwise the
+       form scrolls visibly underneath it. */
+    bottom: calc(-1 * var(--sip-body-pad-b, 0px));
+    z-index: 3;
+    background: var(--canvas);
+    padding-bottom: 10px;
+}
+
+@media (min-width: 768px) {
+    .sip-actionbar__primary {
+        flex: 0 0 auto;
+    }
+
+    .sip-actionbar__status {
+        flex-basis: auto;
+    }
+}
+
+.sip-fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.sip-busy {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    margin-bottom: 10px;
+    background: var(--surface);
+}
+
+.sip-nowrap {
+    white-space: nowrap;
+}
+
+.sip-money {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.sip-negative {
+    color: var(--danger);
+}
+
+.sip-rot180 {
+    transform: rotate(180deg);
+}
+
+/* ---------- onboarding ---------- */
+.sip-wizard {
+    background: var(--surface);
+}
+
+.sip-step {
+    margin-top: 12px;
+}
+
+.sip-logo {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    background: var(--surface-2);
+}
+
+.sip-logo__preview {
+    flex-shrink: 0;
+    width: 96px;
+    height: 96px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--canvas);
+    color: var(--text-muted);
+    overflow: hidden;
+}
+
+.sip-logo__preview img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+/* ---------- project list ---------- */
+.sip-cards {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding-bottom: 72px; /* room for the FAB */
+}
+
+@media (min-width: 768px) {
+    .sip-cards {
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    }
+}
+
+.sip-card {
+    display: block;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    color: var(--text);
+    text-decoration: none;
+    transition: border-color 0.15s, transform 0.1s;
+}
+
+.sip-card:hover {
+    border-color: var(--border-strong);
+}
+
+.sip-card:active {
+    transform: scale(0.995);
+}
+
+.sip-card__chevron {
+    color: var(--text-muted);
+}
+
+/* ---------- workspace tabs ---------- */
+.sip-workspace .sip-tabs {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.sip-tabs__list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 4px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.sip-tabs__list::-webkit-scrollbar {
+    display: none;
+}
+
+.sip-tabs__tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+@media (min-width: 768px) {
+    .sip-tabs__list {
+        justify-content: center;
+        padding: 10px 24px;
+    }
+}
+
+/* The workspace scroller's bottom padding, shared with the sticky action bar below (so it can sit flush). */
+.page__body.sip-workspace__body {
+    --sip-body-pad-b: calc(32px + var(--safe-bottom, 0px));
+    padding-bottom: var(--sip-body-pad-b);
+}
+
+.sip-topbadge {
+    cursor: pointer;
+    border: 0;
+}
+
+/* ---------- requirements ---------- */
+.sip-field {
+    background: var(--surface);
+}
+
+.sip-field--tbc {
+    border-color: var(--warning);
+    background: var(--warning-soft);
+}
+
+.sip-detection {
+    padding: 4px 0;
+    border-bottom: 1px dashed var(--border);
+}
+
+.sip-detection:last-child {
+    border-bottom: 0;
+}
+
+/* ---------- quote ---------- */
+.sip-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+}
+
+.sip-table td,
+.sip-table th {
+    border-color: var(--border);
+}
+
+.sip-formula {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.sip-quote__tbq td {
+    background: var(--warning-soft);
+}
+
+.sip-spec {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 6px 12px;
+    margin: 10px 0 0;
+}
+
+.sip-spec div {
+    min-width: 0;
+}
+
+.sip-spec dt {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.sip-spec dd {
+    margin: 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.sip-totals {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 4px;
+}
+
+.sip-totals div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+}
+
+.sip-totals dt {
+    color: var(--text-muted);
+}
+
+.sip-totals dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.sip-totals__grand {
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+    font-weight: 700;
+}
+
+.sip-totals__grand dt {
+    color: var(--text);
+}
+
+/* Partner-only figures: visibly separate from anything customer-facing. */
+.sip-private {
+    padding: 12px;
+    border: 2px dashed var(--brand-light);
+    border-radius: var(--radius-lg);
+    background: var(--brand-soft);
+}
+
+.sip-versions {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.sip-versions li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.sip-versions li:last-child {
+    border-bottom: 0;
+}
+
+/* ---------- research ---------- */
+.sip-finding--on {
+    border-color: var(--brand-light);
+    background: var(--brand-soft);
+}
+
+.sip-source {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- deck / proposal editors ---------- */
+.sip-item {
+    background: var(--surface);
+}
+
+.sip-item--stale {
+    border-color: var(--warning);
+}
+
+.sip-mono textarea {
+    font-family: var(--font-mono);
+    font-size: 13px;
+}
+
+.sip-preview {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+/* ---------- Ask Wizz ---------- */
+.sip-chat {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+}
+
+.sip-thread {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.sip-msg {
+    display: flex;
+    flex-direction: column;
+    max-width: 92%;
+}
+
+@media (min-width: 768px) {
+    .sip-msg {
+        max-width: 78%;
+    }
+}
+
+.sip-msg--user {
+    align-self: flex-end;
+    align-items: flex-end;
+}
+
+.sip-msg--wizz {
+    align-self: flex-start;
+}
+
+.sip-msg__bubble {
+    padding: 8px 12px;
+    border-radius: 16px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.sip-msg--user .sip-msg__bubble {
+    background: var(--brand-soft);
+    border: 1px solid #efe3cd;
+    border-bottom-right-radius: 6px;
+}
+
+.sip-msg--wizz .sip-msg__bubble {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 6px;
+}
+
+.sip-msg__text {
+    white-space: pre-wrap;
+}
+
+.sip-msg__proposals {
+    width: 100%;
+    min-width: min(320px, 80vw);
+}
+
+.sip-typing {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sip-proposal {
+    background: var(--surface-2);
+}
+
+.sip-proposal--pending {
+    border-color: var(--brand-light);
+}
+
+.sip-proposal--dismissed {
+    opacity: 0.65;
+}
+
+.sip-proposal__rows {
+    overflow-wrap: anywhere;
+}
+
+.sip-composer {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    margin-top: 12px;
+    padding: 8px 0 4px;
+    background: var(--canvas);
+}

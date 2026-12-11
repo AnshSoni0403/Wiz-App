@@ -1,4 +1,5 @@
 import { Avatar, Badge, Group, Paper, Stack, Text } from "@mantine/core";
+import { useNavigate } from "react-router-dom";
 import TopBar from "../components/TopBar";
 import Icon from "../components/Icon";
 import SettingsRow from "../components/profile/SettingsRow";
@@ -10,7 +11,7 @@ import useBranchPreference from "../hooks/useBranchPreference";
 import { useAuth } from "../context/AuthContext";
 import { useInstallPrompt } from "../pwa/installPrompt";
 import { AUDIENCE_LABELS, ROLE_LABELS, branchName, initials } from "../utils/format";
-import { canUseTasks } from "../agents/access";
+import { canUseSiPartner, canUseTasks, isWizzMember } from "../agents/access";
 
 const TASK_ROLE_LABELS = { owner: "Task owner", branch_head: "Branch head", team_lead: "Team lead", staff: "Staff" };
 
@@ -28,12 +29,15 @@ const Section = ({ title, children }) => (
 /** Profile & settings (reached from the account menu): who you are, access, devices, sign out. */
 const ProfilePage = () => {
     const { user, wizz, logout } = useAuth();
+    const navigate = useNavigate();
     const { canInstall, promptInstall, standalone, ios } = useInstallPrompt();
     const member = wizz?.member || {};
     const branches = wizz?.branches || [];
     const [answerBranch, setAnswerBranch] = useBranchPreference(wizz);
-    const name = member.name || user?.employeeName || "Wizz member";
-    const email = member.email || user?.emailOffice || "";
+    const isMember = isWizzMember(wizz);
+    const siPartner = canUseSiPartner(wizz) ? wizz.siPartner : null;
+    const name = member.name || user?.employeeName || siPartner?.partner?.name || user?.name || "Wizz member";
+    const email = member.email || user?.emailOffice || siPartner?.partner?.email || user?.email || "";
     const memberBranches = member.branches?.length ? member.branches : branches.map((b) => b.code);
     const taskRole = wizz?.tasks?.enabled ? TASK_ROLE_LABELS[wizz.tasks.role] : null;
 
@@ -56,7 +60,8 @@ const ProfilePage = () => {
                                 </Text>
                             ) : null}
                             <Group gap={6} mt={4}>
-                                <Badge color="gold" variant="outline">{ROLE_LABELS[member.role] || member.role || "Member"}</Badge>
+                                {isMember ? <Badge color="gold" variant="outline">{ROLE_LABELS[member.role] || member.role || "Member"}</Badge> : null}
+                                {siPartner ? <Badge color="gold" variant="outline">SI Partner</Badge> : null}
                                 {wizz?.isOwner ? <Badge color="gold" variant="outline">Full access</Badge> : null}
                                 {taskRole && taskRole !== "Staff" ? <Badge color="gold" variant="outline">{taskRole}</Badge> : null}
                             </Group>
@@ -64,6 +69,18 @@ const ProfilePage = () => {
                     </Group>
                 </Paper>
 
+                {siPartner ? (
+                    <Section title="SI Partner">
+                        <SettingsRow
+                            icon="partner"
+                            label="Profile & preferences"
+                            description={siPartner.onboardingComplete ? "Company profile, logo and document defaults." : "Finish onboarding to unlock downloads."}
+                            onClick={() => navigate("/si-partner/profile")}
+                        />
+                    </Section>
+                ) : null}
+
+                {isMember ? (
                 <Section title="Access">
                     <SettingsRow
                         icon="home"
@@ -91,10 +108,11 @@ const ProfilePage = () => {
                         <SettingsRow icon="eye" label="Knowledge access" description={`Wizz answers from ${AUDIENCE_LABELS[member.maxAudience] || member.maxAudience}.`} />
                     ) : null}
                 </Section>
+                ) : null}
 
                 <Section title="Connections & devices">
-                    <TelegramLinkCard />
-                    <WhatsappLinkCard />
+                    {isMember ? <TelegramLinkCard /> : null}
+                    {isMember ? <WhatsappLinkCard /> : null}
                     {canUseTasks(wizz) ? <PushNotificationsCard /> : null}
                     {!standalone && (canInstall || ios) ? (
                         canInstall ? (

@@ -37,17 +37,19 @@ import {
     IconMessageChatbot,
     IconPencil,
     IconPlus,
+    IconPresentation,
     IconRefresh,
     IconWand,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import * as api from "../../api/proposals.api";
 import Markdown from "../../components/Markdown";
 import TopBar from "../../components/TopBar";
 import { useAuth } from "../../context/AuthContext";
 import { friendlyMessage, toApiError } from "../../utils/errors";
 import { relativeTime } from "../../utils/format";
+import DeckPanel, { isMakingDeck } from "./DeckPanel";
 import "../../styles/proposals.css";
 
 const MODES = [
@@ -57,7 +59,7 @@ const MODES = [
     { value: "short", label: "Short quotation" },
 ];
 const BRANCHES = { IN: "India", UK: "United Kingdom", KE: "Kenya" };
-const titleOf = (draft) => draft.answers.title || draft.answers.customer || "Untitled proposal";
+const titleOf = (draft) => draft.answers?.title || draft.answers?.customer || draft.deck?.title || draft.deck?.customer || "Untitled proposal";
 const answerText = (value) => {
     if (Array.isArray(value)) return value.join(", ");
     if (value && typeof value === "object") return Object.entries(value).map(([name, qty]) => `${name} × ${qty}`).join(", ");
@@ -95,11 +97,23 @@ const previewMarkdown = (markdown) =>
 const stageOf = (item) =>
     isWriting(item)
         ? { label: "Writing…", color: "gold" }
-        : item.googleDoc?.current
-          ? { label: "Google Doc ready", color: "teal" }
-          : item.generated
-            ? { label: "Written", color: "blue" }
-            : { label: "Draft", color: "gray" };
+        : isMakingDeck(item)
+          ? { label: "Making PPT…", color: "gold" }
+          : item.googleDoc?.current
+            ? { label: "Google Doc ready", color: "teal" }
+            : item.generated
+              ? { label: "Written", color: "blue" }
+              : item.deck
+                ? { label: "PPT ready", color: "teal" }
+                : { label: "Draft", color: "gray" };
+// Wizz makes a deck in the background too (POST deck answers 202); the draft is checked this often until it ends.
+const DECK_POLL_MS = 3000;
+/** Section to open a draft on: ?panel=ppt (from "New presentation"), a deck being made, or a presentation-only draft. */
+const initialSection = (draft, panel) => {
+    if (["details", "chat", "review", "ppt"].includes(panel)) return panel;
+    if (isMakingDeck(draft) && !isWriting(draft)) return "ppt";
+    return draft.deck && !draft.generated && !draft.answered?.length ? "ppt" : "details";
+};
 
 // ------------------------------------------------------------------ question form
 
@@ -450,7 +464,8 @@ function DraftChat({ draft, busy, run, onDone }) {
 }
 
 function DraftView({ draft, busy, run }) {
-    const [section, setSection] = useState("details");
+    const [params] = useSearchParams();
+    const [section, setSection] = useState(() => initialSection(draft, params.get("panel")));
     const [edit, setEdit] = useState(null);
     const current = edit || draft.question;
     const answered = draft.answered || [];
@@ -463,6 +478,11 @@ function DraftView({ draft, busy, run }) {
                 <Badge variant="light" color="gold">
                     {BRANCHES[draft.branch] || draft.branch}
                 </Badge>
+                {isMakingDeck(draft) ? (
+                    <Badge variant="light" color="blue">
+                        Making PPT…
+                    </Badge>
+                ) : null}
                 <Badge variant="light" color="teal">
                     {answered.length - deferred} answered
                 </Badge>
@@ -484,6 +504,8 @@ function DraftView({ draft, busy, run }) {
             </Group>
 
             <SegmentedControl
+                className="proposal-steps"
+                fullWidth
                 aria-label="Proposal steps"
                 value={section}
                 onChange={setSection}
@@ -493,6 +515,7 @@ function DraftView({ draft, busy, run }) {
                     { value: "details", label: <StepLabel icon={IconListDetails} text="Details" /> },
                     { value: "chat", label: <StepLabel icon={IconMessageChatbot} text="Ask Wizz" /> },
                     { value: "review", label: <StepLabel icon={IconFileExport} text="Export" /> },
+                    { value: "ppt", label: <StepLabel icon={IconPresentation} text="PPT" /> },
                 ]}
             />
 
@@ -554,6 +577,7 @@ function DraftView({ draft, busy, run }) {
             ) : null}
             {section === "chat" ? <DraftChat draft={draft} busy={busy} run={run} onDone={() => setEdit(null)} /> : null}
             {section === "review" ? <Review draft={draft} busy={busy} run={run} /> : null}
+            {section === "ppt" ? <DeckPanel draft={draft} busy={busy} run={run} /> : null}
         </Stack>
     );
 }
@@ -567,7 +591,10 @@ const StepLabel = ({ icon: SIcon, text }) => (
 
 // ------------------------------------------------------------------ list & new proposal
 
-function NewProposal({ opened, onClose, branches, busy, onCreate }) {
+/** kind "ppt": "New presentation" (the new draft opens on its PPT section: a one-line prompt is enough). */
+function NewProposal({ opened, onClose, branches, busy, onCreate, kind = "proposal" }) {
+    const ppt = kind === "ppt";
+    const heading = ppt ? "New presentation" : "New proposal";
     const desktop = useMediaQuery("(min-width: 768px)");
     const [branch, setBranch] = useState(branches.length === 1 ? branches[0] : "");
     useEffect(() => {
@@ -576,7 +603,9 @@ function NewProposal({ opened, onClose, branches, busy, onCreate }) {
     const body = (
         <Stack gap="md">
             <Text size="sm" c="dimmed">
-                Capture the brief, review licence prices and prepare a Google Doc.
+                {ppt
+                    ? "Describe the presentation in a line or two and Wizz makes the PPT. No proposal questions needed."
+                    : "Capture the brief, review licence prices and prepare a Google Doc."}
             </Text>
             {branches.length ? (
                 <SegmentedControl
@@ -591,25 +620,53 @@ function NewProposal({ opened, onClose, branches, busy, onCreate }) {
                     No branches are available for proposals on your account.
                 </Alert>
             )}
-            <Button fullWidth leftSection={<IconPlus size={17} />} disabled={busy || !branch} loading={busy} onClick={() => onCreate(branch)}>
-                Create proposal
+            <Button
+                fullWidth
+                leftSection={ppt ? <IconPresentation size={17} /> : <IconPlus size={17} />}
+                disabled={busy || !branch}
+                loading={busy}
+                onClick={() => onCreate(branch)}
+            >
+                {ppt ? "Create presentation" : "Create proposal"}
             </Button>
         </Stack>
     );
     return desktop ? (
-        <Modal opened={opened} onClose={onClose} title={<Text fw={600}>New proposal</Text>}>
+        <Modal opened={opened} onClose={onClose} title={<Text fw={600}>{heading}</Text>}>
             {body}
         </Modal>
     ) : (
-        <Drawer opened={opened} onClose={onClose} position="bottom" size="auto" title={<Text fw={600}>New proposal</Text>} className="sheet-drawer">
+        <Drawer opened={opened} onClose={onClose} position="bottom" size="auto" title={<Text fw={600}>{heading}</Text>} className="sheet-drawer">
             {body}
         </Drawer>
     );
 }
 
-function DraftList({ drafts }) {
+function NewPresentationEntry({ onClick, disabled }) {
+    return (
+        <UnstyledButton className="proposal-row proposal-ppt-entry" onClick={onClick} disabled={disabled} aria-label="New presentation">
+            <ThemeIcon variant="light" radius="md" size={38}>
+                <IconPresentation size={20} stroke={1.6} />
+            </ThemeIcon>
+            <div className="proposal-row__text">
+                <Text fw={600} size="sm">
+                    New presentation
+                </Text>
+                <Text size="xs" c="dimmed">
+                    From a one-line prompt to a PPT
+                </Text>
+            </div>
+            <IconChevronRight size={16} className="proposal-row__chevron" />
+        </UnstyledButton>
+    );
+}
+
+function DraftList({ drafts, onNewPresentation, busy }) {
+    const entry = <NewPresentationEntry onClick={onNewPresentation} disabled={busy} />;
     if (!drafts.length) {
         return (
+            <Stack gap="xs">
+            {entry}
             <Stack align="center" gap="xs" py={48}>
                 <ThemeIcon variant="light" radius="xl" size={52}>
                     <IconFileDescription size={26} stroke={1.5} />
@@ -619,10 +676,12 @@ function DraftList({ drafts }) {
                     Tap the + button to start your first proposal.
                 </Text>
             </Stack>
+            </Stack>
         );
     }
     return (
         <Stack gap="xs">
+            {entry}
             <Text size="xs" c="dimmed" fw={600} tt="uppercase">
                 Your drafts
             </Text>
@@ -659,6 +718,7 @@ export default function ProposalsPage() {
     const [busy, setBusy] = useState("");
     const [reload, setReload] = useState(0);
     const [conflict, setConflict] = useState(false);
+    // false | "proposal" | "ppt"
     const [creating, setCreating] = useState(false);
     const branches = (wizz?.branches || []).map((item) => (typeof item === "string" ? item : item.code)).filter((code) => Object.hasOwn(BRANCHES, code));
     const draft = drafts?.find((item) => item.id === draftId);
@@ -680,11 +740,13 @@ export default function ProposalsPage() {
         setDrafts((items) => (items || []).map((item) => (item.id === fresh.id && !(item.revision > fresh.revision) ? fresh : item)));
     // Every draft Wizz is writing in the background (the open one, or rows in the list): check them every few seconds
     // until each write ends.
-    const writingIds = (drafts || [])
-        .filter(isWriting)
+    // (A deck being made is checked the same way, a little more often.)
+    const pollDrafts = (drafts || []).filter((item) => isWriting(item) || isMakingDeck(item));
+    const writingIds = pollDrafts
         .map((item) => item.id)
         .sort()
         .join(",");
+    const pollMs = pollDrafts.some(isMakingDeck) ? DECK_POLL_MS : POLL_MS;
     useEffect(() => {
         if (!writingIds) return undefined;
         const ids = writingIds.split(",");
@@ -702,14 +764,14 @@ export default function ProposalsPage() {
                     }
                 })
             );
-            if (!abort.signal.aborted) timer = window.setTimeout(check, POLL_MS);
+            if (!abort.signal.aborted) timer = window.setTimeout(check, pollMs);
         };
-        timer = window.setTimeout(check, POLL_MS);
+        timer = window.setTimeout(check, pollMs);
         return () => {
             abort.abort();
             window.clearTimeout(timer);
         };
-    }, [writingIds]);
+    }, [writingIds, pollMs]);
     const run = async (label, operation, onDone) => {
         if (busy || conflict) return;
         setBusy(label);
@@ -733,7 +795,7 @@ export default function ProposalsPage() {
             }
             setProblem(friendlyMessage(error));
             // 409 WRITE_RUNNING is Wizz still writing this draft (try again when it is ready), not an edit conflict.
-            setConflict(e.status === 409 && e.code !== "WRITE_RUNNING");
+            setConflict(e.status === 409 && e.code !== "WRITE_RUNNING" && e.code !== "DECK_RUNNING");
         } finally {
             setBusy("");
         }
@@ -795,26 +857,28 @@ export default function ProposalsPage() {
                         </Stack>
                     )
                 ) : (
-                    <DraftList drafts={drafts} />
+                    <DraftList drafts={drafts} busy={Boolean(busy)} onNewPresentation={() => setCreating("ppt")} />
                 )}
             </div>
 
             {!inDraft ? (
-                <ActionIcon className="fab" size={54} radius="xl" variant="filled" aria-label="New proposal" onClick={() => setCreating(true)} disabled={Boolean(busy)}>
+                <ActionIcon className="fab" size={54} radius="xl" variant="filled" aria-label="New proposal" onClick={() => setCreating("proposal")} disabled={Boolean(busy)}>
                     <IconPlus size={24} stroke={2} />
                 </ActionIcon>
             ) : null}
             <NewProposal
-                opened={creating}
+                opened={Boolean(creating)}
+                kind={creating === "ppt" ? "ppt" : "proposal"}
                 onClose={() => setCreating(false)}
                 branches={branches}
                 busy={Boolean(busy)}
-                onCreate={(branch) =>
+                onCreate={(branch) => {
+                    const ppt = creating === "ppt";
                     run("Creating draft…", () => api.startProposal(branch), (saved) => {
                         setCreating(false);
-                        navigate(`/proposals/${saved.id}`);
-                    })
-                }
+                        navigate(ppt ? `/proposals/${saved.id}?panel=ppt` : `/proposals/${saved.id}`);
+                    });
+                }}
             />
         </div>
     );

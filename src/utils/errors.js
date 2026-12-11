@@ -9,7 +9,7 @@ export const NO_ACCESS_MESSAGE =
 export const AI_NOT_CONFIGURED_MESSAGE = "Wizz's AI isn't switched on yet. Please ask your admin to finish the setup.";
 
 export class ApiError extends Error {
-    constructor({ kind = "http", status = 0, code = "", message = "", errors = null, data = null } = {}) {
+    constructor({ kind = "http", status = 0, code = "", message = "", errors = null, data = null, body = null } = {}) {
         super(message || "Request failed");
         this.name = "ApiError";
         this.kind = kind; // "http" | "network" | "timeout" | "cancelled"
@@ -20,6 +20,8 @@ export class ApiError extends Error {
         this.errors = errors && typeof errors === "object" && !Array.isArray(errors) ? errors : null;
         // Extra details some errors carry (e.g. NAME_EXISTS: { name, freeName }).
         this.data = data && typeof data === "object" ? data : null;
+        // The whole error envelope, for extras some routes send next to `code` (e.g. 422 `missing`, 409 `revision`).
+        this.body = body && typeof body === "object" ? body : null;
     }
 }
 
@@ -37,6 +39,7 @@ export const toApiError = (error) => {
             message: body.message,
             errors: body.errors,
             data: body.data,
+            body,
         });
     }
     if (error?.code === "ECONNABORTED" || error?.code === "ETIMEDOUT") {

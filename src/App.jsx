@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import config from "./config";
 import { AuthProvider, useAuth } from "./context/AuthContext";
-import { availableAgents, DEFAULT_AGENT_PATH } from "./agents/registry";
+import { availableAgents, defaultAgentPath } from "./agents/registry";
 import AppShell from "./components/AppShell";
 import SplashScreen from "./components/SplashScreen";
 import LoginPage from "./pages/LoginPage";
@@ -45,7 +45,7 @@ const AppRoutes = () => {
                     </RequireWizz>
                 }
             >
-                <Route index element={<Navigate to={DEFAULT_AGENT_PATH} replace />} />
+                <Route index element={<Navigate to={defaultAgentPath(agents)} replace />} />
                 {agents.map(({ key, routePath, Component }) => (
                     <Route key={key} path={routePath} element={<Component />} />
                 ))}

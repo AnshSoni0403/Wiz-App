@@ -12,7 +12,8 @@
         "start": "vite",
         "build": "vite build",
         "build:vercel": "vite build --outDir dist-vercel/wizz-app",
-        "preview": "vite preview"
+        "preview": "vite preview",
+        "test": "node --test \"tests/**/*.test.js\""
     },
     "dependencies": {
         "@mantine/core": "^8.3.18",

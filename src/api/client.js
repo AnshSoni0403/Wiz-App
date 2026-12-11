@@ -38,6 +38,7 @@ export const unwrap = (response) => {
             code: body.code,
             message: body.message,
             errors: body.errors,
+            body,
         });
     }
     return body?.data;

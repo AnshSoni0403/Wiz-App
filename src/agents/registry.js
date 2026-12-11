@@ -11,7 +11,8 @@
 import KnowledgeChatPage from "../pages/knowledge/KnowledgeChatPage";
 import ProposalsPage from "../pages/proposals/ProposalsPage";
 import TasksPage from "../pages/tasks/TasksPage";
-import { canUseProposals, canUseTasks } from "./access";
+import SiPartnerPage from "../pages/siPartner/SiPartnerPage";
+import { canUseProposals, canUseSiPartner, canUseTasks, isWizzMember } from "./access";
 
 export const AGENTS = [
     {
@@ -21,6 +22,8 @@ export const AGENTS = [
         path: "/knowledge",
         routePath: "knowledge/:conversationId?",
         enabled: true,
+        // Every Wizz member; an SI partner without a WizzMember has no knowledge chat.
+        isAvailable: isWizzMember,
         Component: KnowledgeChatPage,
     },
     {
@@ -44,6 +47,16 @@ export const AGENTS = [
         Component: TasksPage,
     },
     {
+        key: "si-partner",
+        label: "SI Partner",
+        icon: "partner",
+        path: "/si-partner",
+        routePath: "si-partner/*",
+        enabled: true,
+        isAvailable: canUseSiPartner,
+        Component: SiPartnerPage,
+    },
+    {
         key: "crm",
         label: "CRM",
         icon: "users",
@@ -59,3 +72,6 @@ export const availableAgents = (wizz) =>
     AGENTS.filter((agent) => agent.enabled && agent.Component && (!agent.isAvailable || agent.isAvailable(wizz)));
 
 export const DEFAULT_AGENT_PATH = AGENTS.find((a) => a.enabled && a.Component)?.path || "/profile";
+
+/** Where "/" lands: the first agent this user can use (an SI partner with only that agent lands on it). */
+export const defaultAgentPath = (agents) => agents[0]?.path || "/profile";

@@ -6,8 +6,15 @@ const backendOrigin = () => process.env.WIZZ_BACKEND_ORIGIN
 
 const readRoutes = new Set(["/api/v1/auth/me", "/api/v1/wizz/me", "/api/v1/wizz/conversations"]);
 const authWrites = new Set(["/api/v1/auth/company/login", "/api/v1/auth/logout"]);
-const proposalPath = /^\/api\/v1\/wizz\/proposals\/([a-f\d]{24})\/(answer|chat|pricing|write|google-doc)$/;
-const proposalMethods = { answer: "PATCH", chat: "POST", pricing: "GET", write: "POST", "google-doc": "POST" };
+const proposalPath = /^\/api\/v1\/wizz\/proposals\/([a-f\d]{24})\/(answer|chat|pricing|write|google-doc|deck|customer-logo)$/;
+// PPT maker (server docs/marwiz-deck-contract.md §4): POST deck starts the background deck write (202, polled on the
+// draft); PUT/DELETE customer-logo set or clear the co-branding logo (multipart PUT, ≤ 2 MB, under the body limit).
+const proposalMethods = {
+    answer: ["PATCH"], chat: ["POST"], pricing: ["GET"], write: ["POST"], "google-doc": ["POST"],
+    deck: ["POST"], "customer-logo": ["PUT", "DELETE"],
+};
+// Files, not JSON: the deck as .pptx and the customer logo image (GET; 409/404 errors still come back as JSON).
+const proposalFilePath = /^\/api\/v1\/wizz\/proposals\/[a-f\d]{24}\/(pptx|customer-logo)$/;
 // One draft: polled while Wizz writes the proposal in the background (the write answers 202 at once).
 const proposalDraftPath = /^\/api\/v1\/wizz\/proposals\/[a-f\d]{24}$/;
 // A document Wizz makes from the chat: its status (polled while it is written) and its files (PDF / Word / Excel).
@@ -52,6 +59,23 @@ const taskRoutes = [
 // Evidence downloads are files (images, PDFs, ...), not JSON.
 const taskAttachmentPath = new RegExp(`^/api/v1/tasks/${ID}/attachments/${ID}$`);
 
+// SI Partner Workspace (marwizvision-v2-server/docs/si-partner-workspace-contract.md): the partner routes only.
+// The staff routes under si-partner/admin/* are deliberately NOT here (Admin app only). The server checks the
+// Associate's SI Partner rights and scopes every project to its owner.
+const SI_PROJECT = `si-partner/projects/${ID}`;
+const siPartnerRoutes = [
+    route(["GET"], "si-partner/me"),
+    route(["GET", "PUT"], "si-partner/profile"),
+    route(["POST"], "si-partner/profile/(logo|complete)"),
+    route(["GET", "POST"], "si-partner/projects"),
+    route(["GET", "PATCH", "DELETE"], SI_PROJECT),
+    route(["GET"], `${SI_PROJECT}/(quote/versions|quote/refresh-preview|export-check)`),
+    route(["POST"], `${SI_PROJECT}/(quote/refresh|chat|chat/apply|chat/dismiss|research|deck|deck/refresh|proposal|proposal/refresh|rewrite)`),
+    route(["PATCH"], `${SI_PROJECT}/(quote/prices|research/findings|deck|proposal)`),
+];
+// Files, not JSON: the partner's own logo and the customer exports (.pptx / .docx / .pdf).
+const siPartnerFilePath = new RegExp(`^/api/v1/(si-partner/profile/logo|${SI_PROJECT}/export/(pptx|docx|pdf))$`);
+
 async function handler(request) {
     const url = new URL(request.url);
     const routedPath = url.searchParams.getAll("__wizz_path");
@@ -61,12 +85,15 @@ async function handler(request) {
     url.searchParams.delete("__wizz_path");
     const search = url.search;
     const method = request.method;
-    const isAttachment = ["GET", "HEAD"].includes(method) && (taskAttachmentPath.test(pathname) || documentFilePath.test(pathname));
+    const isAttachment = ["GET", "HEAD"].includes(method)
+        && (taskAttachmentPath.test(pathname) || documentFilePath.test(pathname) || siPartnerFilePath.test(pathname)
+            || proposalFilePath.test(pathname));
     const isFile = /^\/api\/v1\/wizz\/public\/file\/[\w.-]+$/.test(pathname) || isAttachment;
     const proposalAction = proposalPath.exec(pathname)?.[2];
     const allowed = (method === "GET" && readRoutes.has(pathname))
         || isAttachment
         || taskRoutes.some((r) => r.methods.includes(method) && r.re.test(pathname))
+        || siPartnerRoutes.some((r) => r.methods.includes(method) && r.re.test(pathname))
         || (method === "POST" && authWrites.has(pathname))
         || (method === "POST" && pathname === "/api/v1/wizz/chat")
         || (["GET", "DELETE"].includes(method) && /^\/api\/v1\/wizz\/conversations\/[a-f\d]{24}$/.test(pathname))
@@ -74,7 +101,7 @@ async function handler(request) {
         || (["GET", "POST"].includes(method) && pathname === "/api/v1/wizz/proposals")
         || (method === "GET" && proposalDraftPath.test(pathname))
         || (method === "GET" && documentPath.test(pathname))
-        || (proposalAction && proposalMethods[proposalAction] === method)
+        || (proposalAction && proposalMethods[proposalAction].includes(method))
         || (method === "GET" && researchRunPath.test(pathname));
     if (!allowed) return new Response(null, { status: 404 });
 

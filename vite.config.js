@@ -81,8 +81,10 @@ export default defineConfig(({ command, mode }) => {
     const upstream = loadEnv(mode, process.cwd(), "WIZZ_").WIZZ_BACKEND_ORIGIN;
     if (!upstream) return appConfig;
     const url = new URL(upstream);
-    if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
-        throw new Error("WIZZ_BACKEND_ORIGIN must be a deployed HTTPS origin.");
+    // A local API server (e.g. WIZZ_BACKEND_ORIGIN=http://localhost:7002 npm run dev) may use plain HTTP.
+    const localHttp = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+    if ((url.protocol !== "https:" && !localHttp) || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+        throw new Error("WIZZ_BACKEND_ORIGIN must be a deployed HTTPS origin (or http://localhost:<port> for a local server).");
     }
     return {
         ...appConfig,

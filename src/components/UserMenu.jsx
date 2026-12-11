@@ -11,8 +11,10 @@ const UserMenu = ({ size = 30, position = "bottom-end" }) => {
     const navigate = useNavigate();
     const { canInstall, promptInstall, standalone } = useInstallPrompt();
     const member = wizz?.member || {};
-    const name = member.name || user?.employeeName || "Wizz member";
-    const email = member.email || user?.emailOffice || "";
+    const partner = wizz?.siPartner?.partner;
+    const name = member.name || user?.employeeName || partner?.name || user?.name || "Wizz member";
+    const email = member.email || user?.emailOffice || partner?.email || user?.email || "";
+    const roleLabel = wizz?.member || wizz?.isOwner ? ROLE_LABELS[member.role] || (wizz?.isOwner ? "Owner" : "Member") : wizz?.siPartner ? "SI Partner" : "Member";
     return (
         <Menu position={position}>
             <Menu.Target>
@@ -26,7 +28,7 @@ const UserMenu = ({ size = 30, position = "bottom-end" }) => {
                 <div className="user-menu__who">
                     <Text fw={600} size="sm" truncate>{name}</Text>
                     {email ? <Text size="xs" c="dimmed" truncate>{email}</Text> : null}
-                    <Text size="xs" c="gold.7" fw={600}>{ROLE_LABELS[member.role] || (wizz?.isOwner ? "Owner" : "Member")}</Text>
+                    <Text size="xs" c="gold.7" fw={600}>{roleLabel}</Text>
                 </div>
                 <Menu.Divider />
                 <Menu.Item leftSection={<Icon name="settings" size={16} />} onClick={() => navigate("/profile")}>
