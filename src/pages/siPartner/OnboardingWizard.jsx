@@ -76,8 +76,8 @@ function LogoStep({ profile, onUploaded }) {
     const pick = async (file) => {
         if (!file) return;
         setProblem("");
-        if (!/^image\/(png|jpeg)$/.test(file.type)) {
-            setProblem("Please choose a PNG or JPG image.");
+        if (!/^image\//.test(file.type)) {
+            setProblem("Please choose an image (PNG, JPG or WebP).");
             return;
         }
         if (file.size > MAX_LOGO_BYTES) {
@@ -116,9 +116,9 @@ function LogoStep({ profile, onUploaded }) {
                         </Text>
                     ) : null}
                     <Text size="xs" c="dimmed">
-                        PNG or JPG, up to 2 MB. A new upload replaces the current logo straight away.
+                        PNG, JPG or WebP, up to 2 MB. A new upload replaces the current logo straight away.
                     </Text>
-                    <FileButton onChange={pick} accept="image/png,image/jpeg">
+                    <FileButton onChange={pick} accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml">
                         {(props) => (
                             <Button {...props} variant="light" size="compact-sm" leftSection={<Icon name="image" size={14} />} disabled={progress !== null} w="fit-content">
                                 {status === "none" ? "Upload logo" : "Replace logo"}
