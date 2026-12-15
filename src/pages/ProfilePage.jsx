@@ -5,7 +5,6 @@ import SettingsRow from "../components/profile/SettingsRow";
 import TelegramLinkCard from "../components/profile/TelegramLinkCard";
 import WhatsappLinkCard from "../components/profile/WhatsappLinkCard";
 import PushNotificationsCard from "../components/profile/PushNotificationsCard";
-import MicrophoneCard from "../components/profile/MicrophoneCard";
 import BranchPicker from "../components/knowledge/BranchPicker";
 import useBranchPreference from "../hooks/useBranchPreference";
 import { useAuth } from "../context/AuthContext";
@@ -97,7 +96,6 @@ const ProfilePage = () => {
                     <TelegramLinkCard />
                     <WhatsappLinkCard />
                     {canUseTasks(wizz) ? <PushNotificationsCard /> : null}
-                    <MicrophoneCard />
                     {!standalone && (canInstall || ios) ? (
                         canInstall ? (
                             <SettingsRow icon="download" label="Install the app" description="Add Wizz to your home screen." onClick={() => promptInstall()} />
