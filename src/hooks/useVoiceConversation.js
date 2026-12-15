@@ -14,16 +14,18 @@ import { voiceFiller } from "../utils/voiceFiller";
 const SILENCE_MS = 1300; // quiet after speech that ends the turn
 const NO_SPEECH_MS = 9000; // nothing said after the mic opens
 const MAX_RESTARTS = 3; // silent listening rounds before the session gives up
+const RESTART_MS = 300; // lets the browser let go of the mic before the next round opens it
+const STOP_WAIT_MS = 1500; // some browsers never report the end after stop(); carry on without it
 const CUE_FIRST_MS = 900; // "Wait a minute, I'm ..." if the answer takes this long
 const CUE_REPEAT_MS = 14000; // one reassurance after that
 
 const getRecognition = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
 /*
- * Android Chrome: the speech recogniser needs the microphone to itself. If our own getUserMedia stream (the level
- * meter) is still open, recognition hears nothing and ends with no result. Its `continuous` mode also repeats
- * earlier words in later results. So on Android we only use getUserMedia to ask for permission, release it at once,
- * fake the meter from speech events, and listen one phrase at a time.
+ * The speech recogniser is the only thing that opens the microphone. It asks for permission itself (once; the browser
+ * remembers it), and a second stream of our own would ask again on every turn and can leave the recogniser hearing
+ * nothing. So the orb's level comes from speech events. On Android, `continuous` mode also repeats earlier words in
+ * later results, so there we listen one phrase at a time.
  */
 const isAndroid = () => /Android/i.test(navigator.userAgent || "");
 
@@ -85,11 +87,14 @@ refreshVoices();
  * Speech output must start from a tap on iOS/Safari. Speaking a silent utterance inside the tap
  * unlocks later replies, which arrive after a network call.
  */
+let speechUnlocked = false;
 const unlockSpeech = () => {
+    if (speechUnlocked) return; // once is enough; repeating it can disturb a mic that is just opening
     const synth = window.speechSynthesis;
     const Utterance = window.SpeechSynthesisUtterance;
     if (!synth || !Utterance) return;
     synth.speak(new Utterance(" "));
+    speechUnlocked = true;
 };
 
 const pickVoice = () => {
@@ -107,45 +112,16 @@ const pickVoice = () => {
 };
 
 const clearTimers = (s) => {
-    for (const key of ["silenceTimer", "noSpeechTimer", "cueTimer", "cueAgainTimer"]) {
+    for (const key of ["silenceTimer", "noSpeechTimer", "restartTimer", "stopTimer", "cueTimer", "cueAgainTimer"]) {
         window.clearTimeout(s[key]);
     }
 };
 
 const heard = (s) => [s.final, s.interim].filter(Boolean).join(" ").trim();
 
-/** Drives the level meter from the mic, for the orb's animation only. */
+/** The orb's level: speech events bump it, this loop lets it fade. */
 const startMeter = (s, levelRef) => {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx || !s.stream) return;
-    try {
-        const ctx = new Ctx();
-        s.audioCtx = ctx;
-        ctx.resume?.();
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 512;
-        ctx.createMediaStreamSource(s.stream).connect(analyser);
-        const data = new Uint8Array(analyser.fftSize);
-        const tick = () => {
-            if (!s.active) return;
-            analyser.getByteTimeDomainData(data);
-            let sum = 0;
-            for (let i = 0; i < data.length; i += 1) {
-                const v = (data[i] - 128) / 128;
-                sum += v * v;
-            }
-            const target = Math.min(1, Math.sqrt(sum / data.length) * 5);
-            levelRef.current = levelRef.current * 0.75 + target * 0.25;
-            s.frame = window.requestAnimationFrame(tick);
-        };
-        tick();
-    } catch {
-        // The level meter is cosmetic; listening still works without it.
-    }
-};
-
-/** Meter without a mic stream (Android): speech events bump the level, this loop lets it fade. */
-const startSoftMeter = (s, levelRef) => {
+    window.cancelAnimationFrame(s.frame);
     const tick = () => {
         if (!s.active) return;
         levelRef.current *= 0.9;
@@ -154,10 +130,21 @@ const startSoftMeter = (s, levelRef) => {
     tick();
 };
 
-const stopMeter = (s) => {
-    window.cancelAnimationFrame(s.frame);
-    s.stream?.getTracks().forEach((track) => track.stop());
-    s.audioCtx?.close().catch(() => {});
+/** Drops a recogniser: its late events are ignored and it lets go of the mic. */
+const dropRecognition = (s) => {
+    const rec = s.recognition;
+    s.recognition = null;
+    if (!rec) return;
+    rec.onstart = null;
+    rec.onresult = null;
+    rec.onerror = null;
+    rec.onend = null;
+    rec.onspeechstart = null;
+    try {
+        rec.abort();
+    } catch {
+        // Already stopped.
+    }
 };
 
 export default function useVoiceConversation({ onSend, onDraft }) {
@@ -185,19 +172,8 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         if (s) {
             s.active = false;
             clearTimers(s);
-            const rec = s.recognition;
-            if (rec) {
-                rec.onresult = null;
-                rec.onerror = null;
-                rec.onend = null;
-                rec.onspeechstart = null;
-                try {
-                    rec.abort();
-                } catch {
-                    // Already stopped.
-                }
-            }
-            stopMeter(s);
+            dropRecognition(s);
+            window.cancelAnimationFrame(s.frame);
         }
         window.speechSynthesis?.cancel();
         levelRef.current = 0;
@@ -243,8 +219,27 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         next();
     };
 
+    /** Ends this listening round; onend then sends what was heard (or opens the next round). */
+    const endRound = (s) => {
+        const rec = s.recognition;
+        if (!rec) return;
+        window.clearTimeout(s.silenceTimer);
+        window.clearTimeout(s.noSpeechTimer);
+        window.clearTimeout(s.stopTimer);
+        const { onend } = rec;
+        s.stopTimer = window.setTimeout(() => {
+            if (s.recognition === rec) onend?.();
+        }, STOP_WAIT_MS);
+        try {
+            rec.stop();
+        } catch {
+            // Never started; stopTimer moves on.
+        }
+    };
+
     const listen = (s) => {
         if (sessionRef.current !== s) return;
+        dropRecognition(s); // never two recognisers at once
         const Recognition = getRecognition();
         if (!Recognition) {
             finish("Voice isn't supported in this browser. Type your message instead.");
@@ -258,13 +253,18 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         rec.continuous = !s.android;
         rec.interimResults = true;
         rec.maxAlternatives = 1;
-        if (s.android) {
-            rec.onspeechstart = () => {
-                if (sessionRef.current === s) levelRef.current = Math.max(levelRef.current, 0.5);
-            };
-        }
+        const current = () => sessionRef.current === s && s.recognition === rec;
+        rec.onstart = () => {
+            // Counted from here, so time spent on the browser's permission question isn't "silence".
+            if (!current()) return;
+            window.clearTimeout(s.noSpeechTimer);
+            s.noSpeechTimer = window.setTimeout(() => endRound(s), NO_SPEECH_MS);
+        };
+        rec.onspeechstart = () => {
+            if (current()) levelRef.current = Math.max(levelRef.current, 0.5);
+        };
         rec.onresult = (event) => {
-            if (sessionRef.current !== s) return;
+            if (!current()) return;
             // Rebuilt from the whole list each time, so a browser re-sending earlier results can't duplicate words.
             let final = "";
             let interim = "";
@@ -276,14 +276,14 @@ export default function useVoiceConversation({ onSend, onDraft }) {
             s.final = final.trim();
             s.interim = interim.trim();
             s.restarts = 0;
-            if (s.android) levelRef.current = Math.max(levelRef.current, 0.65);
+            levelRef.current = Math.max(levelRef.current, 0.65);
             setCaption(heard(s));
             window.clearTimeout(s.noSpeechTimer);
             window.clearTimeout(s.silenceTimer);
-            s.silenceTimer = window.setTimeout(() => s.recognition?.stop(), SILENCE_MS);
+            s.silenceTimer = window.setTimeout(() => endRound(s), SILENCE_MS);
         };
         rec.onerror = (event) => {
-            if (sessionRef.current !== s) return;
+            if (!current()) return;
             const draft = heard(s);
             if (["not-allowed", "service-not-allowed"].includes(event.error)) {
                 finish("Microphone access is blocked. Allow it in your browser settings, or type your message.", draft);
@@ -295,7 +295,9 @@ export default function useVoiceConversation({ onSend, onDraft }) {
             // no-speech and aborted are handled in onend.
         };
         rec.onend = () => {
-            if (sessionRef.current !== s) return;
+            if (!current()) return;
+            window.clearTimeout(s.stopTimer);
+            window.clearTimeout(s.noSpeechTimer);
             const text = heard(s);
             if (text) {
                 submit(s, text);
@@ -306,7 +308,8 @@ export default function useVoiceConversation({ onSend, onDraft }) {
                 return;
             }
             s.restarts += 1;
-            listen(s);
+            dropRecognition(s);
+            s.restartTimer = window.setTimeout(() => listen(s), RESTART_MS);
         };
         try {
             rec.start();
@@ -317,31 +320,14 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         go(s, "listening");
         setNotice("");
         setCaption(""); // don't leave Wizz's last words under "Listening…"
-        window.clearTimeout(s.noSpeechTimer);
-        s.noSpeechTimer = window.setTimeout(() => s.recognition?.stop(), NO_SPEECH_MS);
     };
 
-    /** Lets go of the microphone (stream, meter, any recogniser) but keeps the session, its caption and "read more". */
+    /** Lets go of the microphone but keeps the session, its caption and "read more". */
     const releaseMic = (s) => {
-        const rec = s.recognition;
-        s.recognition = null;
-        if (rec) {
-            rec.onresult = null;
-            rec.onerror = null;
-            rec.onend = null;
-            rec.onspeechstart = null;
-            try {
-                rec.abort();
-            } catch {
-                // Already stopped.
-            }
-        }
-        window.clearTimeout(s.silenceTimer);
-        window.clearTimeout(s.noSpeechTimer);
+        dropRecognition(s);
+        for (const key of ["silenceTimer", "noSpeechTimer", "restartTimer", "stopTimer"]) window.clearTimeout(s[key]);
         s.active = false;
-        stopMeter(s);
-        s.stream = null;
-        s.audioCtx = null;
+        window.cancelAnimationFrame(s.frame);
         levelRef.current = 0;
     };
 
@@ -352,31 +338,11 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         go(s, "idle");
     };
 
-    /** Opens the mic (permission, level meter) and starts listening. Must start from a tap. */
-    const openMic = async (s) => {
+    /** Starts listening, straight from the tap: no waiting in between, so a second tap can't open a second mic. */
+    const openMic = (s) => {
         s.active = true;
-        try {
-            s.stream = await navigator.mediaDevices.getUserMedia({
-                audio: { echoCancellation: true, noiseSuppression: true },
-            });
-        } catch {
-            if (sessionRef.current === s) {
-                finish("Microphone access is blocked. Allow it in your browser settings, or type your message.");
-            }
-            return;
-        }
-        if (sessionRef.current !== s) {
-            stopMeter(s);
-            return;
-        }
-        if (s.android) {
-            // Permission granted; give the mic back so the recogniser can use it.
-            s.stream.getTracks().forEach((track) => track.stop());
-            s.stream = null;
-            startSoftMeter(s, levelRef);
-        } else {
-            startMeter(s, levelRef);
-        }
+        s.restarts = 0;
+        startMeter(s, levelRef);
         listen(s);
     };
 
@@ -439,7 +405,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         void answer();
     };
 
-    const start = async () => {
+    const start = () => {
         const current = sessionRef.current;
         if (current) {
             // Resting after an answer (mic off): this tap reopens the mic for the next question.
@@ -448,7 +414,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
             window.speechSynthesis?.cancel();
             current.speechId += 1;
             setNotice("");
-            await openMic(current);
+            openMic(current);
             return;
         }
         if (!getRecognition()) {
@@ -465,8 +431,6 @@ export default function useVoiceConversation({ onSend, onDraft }) {
             speechId: 0,
             lastFiller: "",
             recognition: null,
-            stream: null,
-            audioCtx: null,
             frame: 0,
             android: isAndroid(),
         };
@@ -474,7 +438,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         setNotice("");
         setCaption("");
         setPhase("idle");
-        await openMic(s);
+        openMic(s);
     };
 
     /** Tap while Wizz speaks: cut in and listen. Tap while listening: send what was said now. */
@@ -484,9 +448,9 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         if (s.phase === "speaking") {
             s.speechId += 1; // the cancelled utterance's callbacks are ignored by the id check
             window.speechSynthesis?.cancel();
-            void openMic(s);
+            openMic(s);
         } else if (s.phase === "listening") {
-            s.recognition?.stop();
+            endRound(s);
         }
     };
 
