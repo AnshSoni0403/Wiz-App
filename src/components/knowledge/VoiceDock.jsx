@@ -26,7 +26,7 @@ const HINT = {
  * live transcript. The chat stays visible above it and every voice turn lands in the thread. It only renders
  * state from useVoiceConversation; the mic level goes straight into a CSS variable each frame.
  */
-const VoiceDock = ({ phase, caption, notice, levelRef, canReadMore = false, onReadMore, onShowInChat, onOrb, onClose, onKeyboard }) => {
+const VoiceDock = ({ phase, caption, notice, filler = "", levelRef, canReadMore = false, onReadMore, onShowInChat, onOrb, onClose, onKeyboard }) => {
     const rootRef = useRef(null);
 
     useEffect(() => {
@@ -52,7 +52,7 @@ const VoiceDock = ({ phase, caption, notice, levelRef, canReadMore = false, onRe
         };
     }, [onClose]);
 
-    const status = notice ? "Voice paused" : STATUS[phase] || STATUS.idle;
+    const status = notice ? "Voice paused" : (phase === "thinking" && filler) || STATUS[phase] || STATUS.idle;
 
     return (
         <div ref={rootRef} className="voice-dock" data-phase={phase} role="region" aria-label="Voice conversation with Wizz">

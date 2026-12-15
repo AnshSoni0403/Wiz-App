@@ -52,6 +52,7 @@ const VoiceOrb = forwardRef(({ onSend, onDraft, onKeyboard, disabled, busy }, re
                           phase={voice.phase}
                           caption={voice.caption}
                           notice={voice.notice}
+                          filler={voice.filler}
                           levelRef={voice.levelRef}
                           canReadMore={voice.canReadMore}
                           onReadMore={() => voiceRef.current.readMore()}

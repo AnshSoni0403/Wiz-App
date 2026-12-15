@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import config from "../config";
+import { voiceFiller } from "../utils/voiceFiller";
 
 /*
  * Voice conversation state machine (browser speech only, no server calls of its own):
@@ -13,10 +14,8 @@ import config from "../config";
 const SILENCE_MS = 1300; // quiet after speech that ends the turn
 const NO_SPEECH_MS = 9000; // nothing said after the mic opens
 const MAX_RESTARTS = 3; // silent listening rounds before the session gives up
-const CUE_FIRST_MS = 2000; // "Wait a minute..." if the answer takes this long
+const CUE_FIRST_MS = 900; // "Wait a minute, I'm ..." if the answer takes this long
 const CUE_REPEAT_MS = 14000; // one reassurance after that
-const CUE = "Wait a minute, Wizz is thinking.";
-const CUE_AGAIN = "Still working on it. Thanks for your patience.";
 
 const getRecognition = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
@@ -165,6 +164,8 @@ export default function useVoiceConversation({ onSend, onDraft }) {
     const [phase, setPhase] = useState("idle");
     const [caption, setCaption] = useState("");
     const [notice, setNotice] = useState("");
+    // What Wizz says it is doing while the answer is on its way ("Wait a minute, I'm ...").
+    const [filler, setFiller] = useState("");
     // The last reply was spoken in short; its full text can still be read ("read more" or the button).
     const [canReadMore, setCanReadMore] = useState(false);
     const levelRef = useRef(0);
@@ -401,8 +402,14 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         setCanReadMore(false);
         go(s, "thinking");
         setCaption(text);
-        s.cueTimer = window.setTimeout(() => speak(s, [CUE]), CUE_FIRST_MS);
-        s.cueAgainTimer = window.setTimeout(() => speak(s, [CUE_AGAIN]), CUE_FIRST_MS + CUE_REPEAT_MS);
+        const cue = voiceFiller(text, s.lastFiller);
+        s.lastFiller = cue.first;
+        setFiller(cue.first);
+        s.cueTimer = window.setTimeout(() => speak(s, toSentences(cue.first)), CUE_FIRST_MS);
+        s.cueAgainTimer = window.setTimeout(() => {
+            setFiller(cue.again);
+            speak(s, toSentences(cue.again));
+        }, CUE_FIRST_MS + CUE_REPEAT_MS);
 
         const answer = async () => {
             let reply;
@@ -456,6 +463,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
             interim: "",
             restarts: 0,
             speechId: 0,
+            lastFiller: "",
             recognition: null,
             stream: null,
             audioCtx: null,
@@ -495,6 +503,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         phase,
         caption,
         notice,
+        filler,
         canReadMore,
         levelRef,
         start,
