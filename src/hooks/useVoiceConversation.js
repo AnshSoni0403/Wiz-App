@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import config from "../config";
+import { isIos } from "../pwa/installPrompt";
 import { voiceFiller } from "../utils/voiceFiller";
 
 /*
@@ -30,6 +31,26 @@ const getRecognition = () => window.SpeechRecognition || window.webkitSpeechReco
 const isAndroid = () => /Android/i.test(navigator.userAgent || "");
 
 export const voiceSupported = () => Boolean(getRecognition());
+
+export const createRecognition = () => new (getRecognition())();
+
+/** What to tell the user for a speech error; "" when it is only silence. The code is shown so a report says which one. */
+export const voiceErrorMessage = (code) => {
+    switch (code) {
+        case "not-allowed":
+            return "Microphone permission was refused. Allow it in your browser settings, or type your message. (not-allowed)";
+        case "service-not-allowed":
+            return isIos()
+                ? "iPhone's speech service didn't start. Check that Dictation is on in Settings → General → Keyboard, then tap again. (service-not-allowed)"
+                : "The browser's speech service didn't start. Try again or type your message. (service-not-allowed)";
+        case "audio-capture":
+            return "The microphone couldn't be opened. Close other apps using it and try again. (audio-capture)";
+        case "network":
+            return "Voice needs its speech service online. Type your message instead. (network)";
+        default:
+            return "";
+    }
+};
 
 /** Reply text as it should be read aloud: no code blocks, links, URLs or markdown marks. */
 export const spokenText = (reply) => {
@@ -284,14 +305,8 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         };
         rec.onerror = (event) => {
             if (!current()) return;
-            const draft = heard(s);
-            if (["not-allowed", "service-not-allowed"].includes(event.error)) {
-                finish("Microphone access is blocked. Allow it in your browser settings, or type your message.", draft);
-            } else if (event.error === "audio-capture") {
-                finish("No microphone was found.", draft);
-            } else if (event.error === "network") {
-                finish("Voice needs its speech service online. Type your message instead.", draft);
-            }
+            const message = voiceErrorMessage(event.error);
+            if (message) finish(message, heard(s));
             // no-speech and aborted are handled in onend.
         };
         rec.onend = () => {
@@ -303,7 +318,8 @@ export default function useVoiceConversation({ onSend, onDraft }) {
                 submit(s, text);
                 return;
             }
-            if (s.restarts >= MAX_RESTARTS) {
+            // iPhone may refuse a mic that opens without a tap, so there a silent round ends and waits for one.
+            if (s.ios || s.restarts >= MAX_RESTARTS) {
                 finish("I didn't hear anything. Tap the orb to try again.");
                 return;
             }
@@ -433,6 +449,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
             recognition: null,
             frame: 0,
             android: isAndroid(),
+            ios: isIos(),
         };
         sessionRef.current = s;
         setNotice("");
