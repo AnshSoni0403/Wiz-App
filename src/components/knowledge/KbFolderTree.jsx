@@ -12,7 +12,7 @@ const byLabel = (a, b) => a.label.localeCompare(b.label, undefined, { sensitivit
  * button makes a subfolder right there. Folders files can't go in directly (e.g. a top "Restricted" folder) open
  * instead of being picked.
  *
- * @param {{ selectedId: string, onSelect: (folder) => void, onMeta?: ({ treeReady, driveReady }) => void, onError?: (err) => void }} props
+ * @param {{ selectedId: string, onSelect: (folder) => void, onMeta?: ({ treeReady, driveReady, driveProblem }) => void, onError?: (err) => void }} props
  */
 const KbFolderTree = ({ selectedId, onSelect, onMeta, onError }) => {
     // parentId ("" = top) → { items, loading }
@@ -42,7 +42,7 @@ const KbFolderTree = ({ selectedId, onSelect, onMeta, onError }) => {
             const items = data?.children || [];
             setLevels((l) => ({ ...l, [parentId]: { items, loading: false } }));
             if (!parentId) {
-                metaRef.current?.({ treeReady: Boolean(data?.treeReady), driveReady: Boolean(data?.driveReady) });
+                metaRef.current?.({ treeReady: Boolean(data?.treeReady), driveReady: Boolean(data?.driveReady), driveProblem: data?.driveProblem || "" });
                 // One top folder (e.g. a branch member's own branch): open it straight away.
                 if (items.length === 1) {
                     setExpanded((s) => new Set(s).add(items[0].id));

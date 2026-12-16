@@ -1,5 +1,5 @@
-import { Alert, Badge, Button, Group, Progress, SegmentedControl, Stack, Text, TextInput, Textarea, UnstyledButton } from "@mantine/core";
-import { IconBrandGoogleDrive, IconClock, IconDatabase, IconFile, IconFolder, IconFolderCheck, IconFolderQuestion, IconMovie, IconPhoto, IconSearch, IconX } from "@tabler/icons-react";
+import { Alert, Badge, Button, Group, Progress, Stack, Text, TextInput, Textarea, UnstyledButton } from "@mantine/core";
+import { IconBrandGoogleDrive, IconClock, IconFile, IconFolder, IconFolderCheck, IconFolderQuestion, IconMovie, IconPhoto, IconSearch, IconX } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import Sheet from "../Sheet";
 import KbFolderTree from "./KbFolderTree";
@@ -33,14 +33,13 @@ const rememberFolder = (f) => {
 
 /**
  * "Save to knowledge base" for a file attached in chat. The file is sent at once (with progress) while the member
- * picks: Google Drive or knowledge base only → a folder from the knowledge-base tree (expand, tap to pick, make a
+ * picks: a Google Drive folder from the knowledge-base tree (expand, tap to pick, make a
  * subfolder in place, recent folders, search) → the file name → an optional description. A file with the same name
  * already in that folder asks: replace it, or keep both. Closing without saving discards the uploaded file.
  */
 const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
     const [upload, setUpload] = useState(null);
     const [progress, setProgress] = useState(0);
-    const [destination, setDestination] = useState("drive");
     const [meta, setMeta] = useState(null);
     const [selected, setSelected] = useState(null);
     const [recent, setRecent] = useState([]);
@@ -133,7 +132,6 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
 
     const onMeta = (m) => {
         setMeta(m);
-        if (!m.driveReady) setDestination("kb");
     };
 
     const select = (f) => {
@@ -144,8 +142,11 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
         setResults(null);
     };
 
+    // Every file goes to Google Drive: without a connection nothing can be saved, so say what is missing.
+    const driveProblem = meta && !meta.driveReady ? meta.driveProblem || "Google Drive isn't connected, so files can't be saved." : "";
+
     // Save works while the file is still uploading: it waits for the upload, then saves.
-    const canSave = Boolean(selected?.canSave && name.trim() && !busy && !tooBig && !uploadError);
+    const canSave = Boolean(selected?.canSave && name.trim() && !busy && !tooBig && !uploadError && !driveProblem);
     const waiting = busy && !upload;
 
     const save = async (onConflict) => {
@@ -156,7 +157,6 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
             const u = uploadRef.current || (await sendingRef.current);
             if (!u?.id) return; // upload failed or was stopped: the footer offers "Upload again"
             const data = await commitKbUpload(u.id, {
-                destination,
                 folderId: selected.id,
                 name: onConflict === "keep_both" && conflict?.freeName ? conflict.freeName : name.trim(),
                 description: description.trim(),
@@ -238,44 +238,18 @@ const SaveToKbSheet = ({ open, file, onClose, onSaved }) => {
                     </Alert>
                 ) : null}
 
-                <Stack gap={6}>
-                    <Text size="sm" fw={500}>
-                        Save to
-                    </Text>
-                    <SegmentedControl
-                        fullWidth
-                        className="kb-save__dest"
-                        value={destination}
-                        onChange={(v) => {
-                            setDestination(v);
-                            setConflict(null);
-                        }}
-                        data={[
-                            {
-                                value: "drive",
-                                disabled: meta ? !meta.driveReady : false,
-                                label: (
-                                    <Group gap={6} justify="center" wrap="nowrap">
-                                        <IconBrandGoogleDrive size={16} /> <span>Google Drive</span>
-                                    </Group>
-                                ),
-                            },
-                            {
-                                value: "kb",
-                                label: (
-                                    <Group gap={6} justify="center" wrap="nowrap">
-                                        <IconDatabase size={16} /> <span>Wizz only</span>
-                                    </Group>
-                                ),
-                            },
-                        ]}
-                    />
-                    <Text size="xs" c="dimmed">
-                        {destination === "drive"
-                            ? "Goes into the company Drive folder; Wizz uses it in answers right away."
-                            : "Kept on the Wizz server only; Wizz uses it in answers right away."}
-                    </Text>
-                </Stack>
+                {driveProblem ? (
+                    <Alert color="red" title="Can’t save to Google Drive">
+                        {driveProblem}
+                    </Alert>
+                ) : (
+                    <Group gap={6} wrap="nowrap">
+                        <IconBrandGoogleDrive size={16} />
+                        <Text size="xs" c="dimmed">
+                            Goes into the company Google Drive; Wizz uses it in answers right away.
+                        </Text>
+                    </Group>
+                )}
 
                 <Stack gap={8}>
                     <Text size="sm" fw={500}>

@@ -86,7 +86,7 @@ export const startKbUpload = async (file, { onProgress, signal } = {}) => {
 export const getKbUpload = async (uploadId) => unwrap(await api.get(W.KB_UPLOAD(uploadId)));
 
 /**
- * Save it: `{ destination: "drive"|"kb", folderId, name, description?, onConflict?: "replace"|"keep_both" }`.
+ * Save it: `{ folderId, name, description?, onConflict?: "replace"|"keep_both" }`.
  * A same-named file throws code NAME_EXISTS with `error.data = { name, freeName }`.
  * A big file can take longer to reach Drive than the proxy waits: when the answer is lost, the save is looked up until
  * it is finished.

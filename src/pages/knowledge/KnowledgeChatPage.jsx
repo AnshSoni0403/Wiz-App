@@ -559,7 +559,7 @@ const KnowledgeChatPage = () => {
                 onSaved={(data) => {
                     setSaveFile(null);
                     const r = data?.result || {};
-                    const where = { drive: "Google Drive", drive_uploads: "Google Drive (Wizz uploads)", kb: "the knowledge base" }[r.savedTo] || (data?.destination === "drive" ? "Google Drive" : "the knowledge base");
+                    const where = r.savedTo === "drive_uploads" ? "Google Drive (Wizz uploads)" : "Google Drive";
                     const lines = [`✅ Saved **${r.title || data?.suggestedName || "the file"}** to ${where}: ${r.path || ""}`];
                     if (r.driveUrl) lines.push(`[Open in Drive](${r.driveUrl})`);
                     if (r.itemId) lines.push("Wizz can use it in answers now.");
