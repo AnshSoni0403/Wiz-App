@@ -36,6 +36,9 @@ export const isIos = () => {
     return /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 };
 
+/** iPhone only (not iPad). */
+export const isIphone = () => typeof navigator !== "undefined" && /iphone|ipod/i.test(navigator.userAgent || "");
+
 export const useInstallPrompt = () => {
     const canInstall = useSyncExternalStore(
         subscribe,

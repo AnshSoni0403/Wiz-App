@@ -10,6 +10,7 @@ import Welcome from "../../components/knowledge/Welcome";
 import { AssistantMessage, TypingIndicator, UserMessage } from "../../components/knowledge/Message";
 import ResearchStatus from "../../components/knowledge/ResearchStatus";
 import { useAuth } from "../../context/AuthContext";
+import { isIphone } from "../../pwa/installPrompt";
 import useBranchPreference from "../../hooks/useBranchPreference";
 import { getConversation, sendChat } from "../../api/wizz.api";
 import { AI_NOT_CONFIGURED_MESSAGE, friendlyMessage, isRetryable, toApiError } from "../../utils/errors";
@@ -80,6 +81,9 @@ const KnowledgeChatPage = () => {
     const scrollRef = useRef(null);
     const composerRef = useRef(null);
     const voiceRef = useRef(null);
+    // iPhone can ask for the microphone again when the address changes, so a new chat started by voice gets its own
+    // address only once the voice panel closes.
+    const urlAfterVoiceRef = useRef(null);
     // Follow new messages only while the reader is at (or near) the bottom of the thread.
     const stickRef = useRef(true);
     const [showJump, setShowJump] = useState(false);
@@ -95,6 +99,7 @@ const KnowledgeChatPage = () => {
     };
 
     const cancelInFlight = () => {
+        urlAfterVoiceRef.current = null; // the chat is being left
         voiceRef.current?.reset();
         chatSeqRef.current += 1;
         chatAbortRef.current?.abort();
@@ -287,7 +292,8 @@ const KnowledgeChatPage = () => {
                 const newId = data?.conversationId;
                 if (newId && newId !== loadedIdRef.current) {
                     loadedIdRef.current = newId;
-                    navigate(`${BASE_PATH}/${encodeURIComponent(newId)}`, { replace: true });
+                    if (voice && isIphone()) urlAfterVoiceRef.current = newId;
+                    else navigate(`${BASE_PATH}/${encodeURIComponent(newId)}`, { replace: true });
                     setHistoryKey((k) => k + 1);
                 }
                 if (resyncRef.current) {
@@ -533,6 +539,11 @@ const KnowledgeChatPage = () => {
                             ref={voiceRef}
                             onSend={(text) => send(text, { voice: true })}
                             onDraft={(text) => composerRef.current?.setVoiceDraft(text)}
+                            onClosed={() => {
+                                const id = urlAfterVoiceRef.current;
+                                urlAfterVoiceRef.current = null;
+                                if (id) navigate(`${BASE_PATH}/${encodeURIComponent(id)}`, { replace: true });
+                            }}
                             onKeyboard={() => composerRef.current?.focus()}
                             busy={sending}
                             disabled={loadingConversation || aiOff}

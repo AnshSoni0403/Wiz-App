@@ -1,4 +1,4 @@
-import { IconKeyboard, IconMessage, IconPlayerPlay, IconX } from "@tabler/icons-react";
+import { IconKeyboard, IconMessage, IconMicrophone, IconPlayerPlay, IconRefresh, IconX } from "@tabler/icons-react";
 import { useEffect, useRef } from "react";
 import SiriOrb from "./SiriOrb";
 
@@ -26,7 +26,7 @@ const HINT = {
  * live transcript. The chat stays visible above it and every voice turn lands in the thread. It only renders
  * state from useVoiceConversation; the mic level goes straight into a CSS variable each frame.
  */
-const VoiceDock = ({ phase, caption, notice, filler = "", levelRef, canReadMore = false, onReadMore, onShowInChat, onOrb, onClose, onKeyboard }) => {
+const VoiceDock = ({ phase, caption, notice, filler = "", levelRef, canReadMore = false, onReadMore, onShowInChat, micHelp = "", onAllowMic, onReload, onOrb, onClose, onKeyboard }) => {
     const rootRef = useRef(null);
 
     useEffect(() => {
@@ -65,6 +65,15 @@ const VoiceDock = ({ phase, caption, notice, filler = "", levelRef, canReadMore 
                     {caption ? <p className="voice-dock__caption">{caption}</p> : null}
                     {notice ? <p className="voice-dock__notice">{notice}</p> : null}
                 </div>
+                {/* iPhone took the microphone permission away: ask for it again from a tap. */}
+                {micHelp ? (
+                    <div className="voice-dock__more">
+                        <button type="button" className="voice-dock__chip" onClick={micHelp === "reload" ? onReload : onAllowMic}>
+                            {micHelp === "reload" ? <IconRefresh size={14} stroke={2} aria-hidden="true" /> : <IconMicrophone size={14} stroke={2} aria-hidden="true" />}
+                            {micHelp === "reload" ? "Reload Wizz" : "Allow microphone"}
+                        </button>
+                    </div>
+                ) : null}
                 {/* A long answer was spoken in short: hear all of it, or read it in the chat. */}
                 {canReadMore && !notice && phase !== "thinking" ? (
                     <div className="voice-dock__more">
