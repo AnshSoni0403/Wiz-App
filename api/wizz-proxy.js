@@ -6,8 +6,10 @@ const backendOrigin = () => process.env.WIZZ_BACKEND_ORIGIN
 
 const readRoutes = new Set(["/api/v1/auth/me", "/api/v1/wizz/me", "/api/v1/wizz/conversations"]);
 const authWrites = new Set(["/api/v1/auth/company/login", "/api/v1/auth/logout"]);
-const proposalPath = /^\/api\/v1\/wizz\/proposals\/([a-f\d]{24})\/(answer|chat|pricing|write|google-doc)$/;
-const proposalMethods = { answer: "PATCH", chat: "POST", pricing: "GET", write: "POST", "google-doc": "POST" };
+const proposalPath = /^\/api\/v1\/wizz\/proposals\/([a-f\d]{24})\/(answer|chat|pricing|write)$/;
+const proposalMethods = { answer: "PATCH", chat: "POST", pricing: "GET", write: "POST" };
+// The written proposal as a file: the preview, the PDF and the Word download.
+const proposalFilePath = /^\/api\/v1\/wizz\/proposals\/[a-f\d]{24}\/(written-pdf|pdf|docx)$/;
 // One draft: polled while Wizz writes the proposal in the background (the write answers 202 at once).
 const proposalDraftPath = /^\/api\/v1\/wizz\/proposals\/[a-f\d]{24}$/;
 // A document Wizz makes from the chat: its status (polled while it is written) and its files (PDF / Word / Excel).
@@ -61,7 +63,7 @@ async function handler(request) {
     url.searchParams.delete("__wizz_path");
     const search = url.search;
     const method = request.method;
-    const isAttachment = ["GET", "HEAD"].includes(method) && (taskAttachmentPath.test(pathname) || documentFilePath.test(pathname));
+    const isAttachment = ["GET", "HEAD"].includes(method) && (taskAttachmentPath.test(pathname) || documentFilePath.test(pathname) || proposalFilePath.test(pathname));
     const isFile = /^\/api\/v1\/wizz\/public\/file\/[\w.-]+$/.test(pathname) || isAttachment;
     const proposalAction = proposalPath.exec(pathname)?.[2];
     const allowed = (method === "GET" && readRoutes.has(pathname))

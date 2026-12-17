@@ -44,6 +44,8 @@ const appConfig = {
             workbox: {
                 // App shell only. Nothing under /api/ is ever precached or runtime-cached.
                 globPatterns: ["**/*.{js,css,html,png,svg,ico,webmanifest,woff2}"],
+                // pdf.js (the proposal preview) is big and needs the network anyway: loaded when a preview opens.
+                globIgnores: ["**/pdf*.js"],
                 navigateFallback: "/wizz-app/index.html",
                 navigateFallbackAllowlist: [/^\/wizz-app(\/|$)/],
                 navigateFallbackDenylist: [/^\/api\//],
@@ -70,6 +72,12 @@ const appConfig = {
     build: {
         outDir: "dist",
         sourcemap: false,
+        rollupOptions: {
+            output: {
+                // The pdf.js worker is an .mjs file; some web servers send .mjs as a download, and then it cannot start.
+                assetFileNames: (asset) => ((asset.names?.[0] || "").endsWith(".mjs") ? "assets/[name]-[hash].js" : "assets/[name]-[hash][extname]"),
+            },
+        },
     },
 };
 

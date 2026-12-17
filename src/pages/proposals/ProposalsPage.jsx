@@ -27,12 +27,10 @@ import { useMediaQuery } from "@mantine/hooks";
 import {
     IconAlertTriangle,
     IconArrowUp,
-    IconBrandGoogleDrive,
     IconChevronRight,
+    IconEye,
     IconReceipt2,
-    IconExternalLink,
     IconFileDescription,
-    IconFileExport,
     IconListDetails,
     IconMessageChatbot,
     IconPencil,
@@ -40,7 +38,7 @@ import {
     IconRefresh,
     IconWand,
 } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import * as api from "../../api/proposals.api";
 import Markdown from "../../components/Markdown";
@@ -48,6 +46,7 @@ import TopBar from "../../components/TopBar";
 import { useAuth } from "../../context/AuthContext";
 import { friendlyMessage, toApiError } from "../../utils/errors";
 import { relativeTime } from "../../utils/format";
+import ProposalPreview from "./ProposalPreview";
 import "../../styles/proposals.css";
 
 const MODES = [
@@ -63,18 +62,13 @@ const answerText = (value) => {
     if (value && typeof value === "object") return Object.entries(value).map(([name, qty]) => `${name} × ${qty}`).join(", ");
     return value ?? "To confirm";
 };
-const docsLink = (value) => {
-    try {
-        const url = new URL(value);
-        return url.origin === "https://docs.google.com" && url.pathname.startsWith("/document/") ? url.href : null;
-    } catch {
-        return null;
-    }
-};
 // Wizz writes a proposal in the background (the write answers at once); the open draft is checked this often until it ends.
 const POLL_MS = 4000;
-// draft.writing: { status: "running" | "done" | "failed", mode, style, startedAt, finishedAt, error?, docError? }.
+// draft.writing: { status: "running" | "done" | "failed", mode, style, startedAt, finishedAt, error? }.
 const isWriting = (draft) => draft?.writing?.status === "running";
+// A chat message is worked on in the background too (draft.chatting): its reply and edits arrive with a later check.
+const isChatting = (draft) => draft?.chatting?.status === "running";
+const isWorking = (draft) => isWriting(draft) || isChatting(draft);
 /** Starts a write; when one is already running (another device, or a double tap) follows that one instead. */
 const startWrite = async (id, mode) => {
     try {
@@ -84,22 +78,20 @@ const startWrite = async (id, mode) => {
         throw error;
     }
 };
-// The writer's ```cover block fills the Doc / Word cover page and its ```architecture / ```workflow blocks are drawn
-// there as diagrams. The preview leaves them out as Admin does (WriteStep.jsx, ProposalMarkdown) instead of raw code.
+// The plain text, only for when the PDF preview cannot be shown: the writer's ```cover, ```architecture and ```workflow
+// blocks (the cover page and the drawn diagrams) are left out instead of showing raw code.
 const DIAGRAM_NOTES = { architecture: "Solution architecture diagram", workflow: "Workflow diagram" };
 const previewMarkdown = (markdown) =>
     String(markdown || "").replace(/^[ \t]*```[ \t]*(cover|architecture|workflow)[ \t]*\r?\n[\s\S]*?^[ \t]*```[ \t]*$/gim, (_, kind) => {
         const label = DIAGRAM_NOTES[kind.toLowerCase()];
-        return label ? `\n\n*${label}: drawn in the Google Doc and the Word file.*\n\n` : "";
+        return label ? `\n\n*${label}: drawn in the PDF and the Word file.*\n\n` : "";
     });
 const stageOf = (item) =>
     isWriting(item)
         ? { label: "Writing…", color: "gold" }
-        : item.googleDoc?.current
-          ? { label: "Google Doc ready", color: "teal" }
-          : item.generated
-            ? { label: "Written", color: "blue" }
-            : { label: "Draft", color: "gray" };
+        : item.generated
+          ? { label: "Ready", color: "teal" }
+          : { label: "Draft", color: "gray" };
 
 // ------------------------------------------------------------------ question form
 
@@ -212,9 +204,9 @@ function AnswerForm({ question, initial, busy, onSave, onCancel }) {
     );
 }
 
-// ------------------------------------------------------------------ review & export
+// ------------------------------------------------------------------ write & preview
 
-function Review({ draft, busy, run }) {
+function Write({ draft, busy, run, onPreview }) {
     const [mode, setMode] = useState(draft.generated?.mode || "full");
     const [pricing, setPricing] = useState(null);
     const [pricingError, setPricingError] = useState("");
@@ -230,18 +222,13 @@ function Review({ draft, busy, run }) {
         return () => abort.abort();
     }, [draft.id, draft.revision]);
     const generated = draft.generated;
-    const doc = draft.googleDoc;
-    const url = docsLink(doc?.url);
     const writing = draft.writing;
     const running = isWriting(draft);
-    // While Wizz writes, the server refuses other changes to the proposal and its Google Doc.
-    const locked = busy || running;
+    // While Wizz writes or works on a chat message, the server refuses other changes to the proposal.
+    const locked = busy || isWorking(draft);
     // The latest write failed, and nothing newer has been written since.
     const lastFailed =
         writing?.status === "failed" && (!generated || new Date(writing.finishedAt || writing.startedAt) > new Date(generated.createdAt));
-    // The latest write finished, but its Google Doc could not be made or updated (the Doc does not hold this version).
-    const docFresh = Boolean(doc && doc.source === "generated" && generated && String(doc.generatedAt) === String(generated.createdAt));
-    const docFailed = writing?.status === "done" && Boolean(writing.docError) && !docFresh;
     return (
         <Stack gap="sm">
             <Card>
@@ -278,6 +265,11 @@ function Review({ draft, busy, run }) {
                         Missing prices for {pricing.unpriced.join(", ")}.
                     </Text>
                 ) : null}
+                {pricing?.server ? (
+                    <Text size="xs" c="dimmed" mt={6}>
+                        Recommended server: {pricing.server.quantity} × {pricing.server.name} ({pricing.server.spec}), up to {pricing.server.maxCameras} cameras.
+                    </Text>
+                ) : null}
             </Card>
 
             <Card>
@@ -290,20 +282,15 @@ function Review({ draft, busy, run }) {
                 </Group>
                 {running ? (
                     <Alert color="blue" p="xs" mt="xs" icon={<Loader size={14} />} role="status">
-                        Wizz is writing the proposal and putting it into {doc ? "its Google Doc" : "a Google Doc"}
+                        Wizz is writing the proposal
                         {writing.startedAt ? ` (started ${relativeTime(writing.startedAt)})` : ""}.{" "}
                         {writing.style === "descriptive" && writing.mode === "full" ? "A descriptive proposal takes several minutes." : "This usually takes 1–2 minutes."} You
-                        can leave this page: Wizz keeps writing, and the proposal appears here when it is ready.
+                        can leave this page: Wizz keeps writing, and the preview opens here when it is ready.
                     </Alert>
                 ) : null}
                 {lastFailed && !busy ? (
                     <Alert color="red" p="xs" mt="xs" role="alert">
                         The last write did not finish: {writing.error || "Wizz could not write the proposal."} Write it again.
-                    </Alert>
-                ) : null}
-                {docFailed && !busy ? (
-                    <Alert color="orange" p="xs" mt="xs">
-                        The proposal is written, but its Google Doc could not be {doc ? "updated" : "made"}: {writing.docError}
                     </Alert>
                 ) : null}
                 {generated && !generated.current ? (
@@ -325,44 +312,69 @@ function Review({ draft, busy, run }) {
                         </Accordion.Item>
                     </Accordion>
                 ) : null}
-                {generated?.markdown ? (
-                    <Paper withBorder p="sm" mt="xs" radius="md" className="proposal-document">
-                        <Markdown text={previewMarkdown(generated.markdown)} />
-                    </Paper>
+                {generated && !running ? (
+                    <Button variant="light" fullWidth mt="sm" leftSection={<IconEye size={17} />} onClick={onPreview}>
+                        Open the preview
+                    </Button>
                 ) : null}
-            </Card>
-
-            <Card>
-                <SectionTitle icon={IconBrandGoogleDrive} title="Google Docs" />
-                {doc && !doc.current ? (
-                    <Text size="sm" c="orange.8">
-                        Details changed since this Doc was created.
-                    </Text>
-                ) : null}
-                {doc?.remaining?.length ? (
-                    <Text size="sm" c="dimmed">
-                        {doc.remaining.length} fields still need to be filled in the Doc.
-                    </Text>
-                ) : null}
-                <Stack gap="xs" mt="xs">
-                    {url ? (
-                        <Button component="a" href={url} target="_blank" rel="noreferrer" rightSection={<IconExternalLink size={15} />} fullWidth>
-                            Open Google Doc
-                        </Button>
-                    ) : null}
-                    {!doc?.current || doc.source !== "template" ? (
-                        <Button variant="default" leftSection={<IconFileDescription size={16} />} disabled={locked} fullWidth onClick={() => run("Creating Google Doc…", () => api.createProposalDoc(draft.id, "template"))}>
-                            Create from template
-                        </Button>
-                    ) : null}
-                    {generated?.current && !docFresh ? (
-                        <Button variant="default" leftSection={<IconFileExport size={16} />} disabled={locked} fullWidth onClick={() => run("Creating Google Doc…", () => api.createProposalDoc(draft.id, "generated"))}>
-                            Export written draft
-                        </Button>
-                    ) : null}
-                </Stack>
             </Card>
         </Stack>
+    );
+}
+
+/** The proposal as the client gets it (or the way to write it first). */
+function Preview({ draft, onWrite }) {
+    const generated = draft.generated;
+    const running = isWriting(draft);
+    const mustFix = (generated?.checks || []).filter((check) => check.level === "error");
+    if (!generated) {
+        return (
+            <Card>
+                <Stack align="center" gap="xs" py="lg">
+                    {running ? <Loader size={26} /> : <IconEye size={28} stroke={1.5} />}
+                    <Text fw={600}>{running ? "Wizz is writing the proposal" : "Nothing to preview yet"}</Text>
+                    <Text size="sm" c="dimmed" ta="center" maw={300}>
+                        {running ? "Every page shows here when it is ready." : "Wizz writes the proposal, then every page shows here as the client gets it."}
+                    </Text>
+                    {running ? null : (
+                        <Button leftSection={<IconWand size={16} />} onClick={onWrite}>
+                            Write the proposal
+                        </Button>
+                    )}
+                </Stack>
+            </Card>
+        );
+    }
+    return (
+        <>
+            {isWorking(draft) ? (
+                <Alert color="blue" p="xs" icon={<Loader size={14} />} role="status">
+                    {running ? "Wizz is writing a new version." : "Wizz is working on your message."} The preview updates by itself.
+                </Alert>
+            ) : null}
+            {!generated.current && !running ? (
+                <Alert color="yellow" p="xs">
+                    Details changed after this version was written. Write it again to update it.
+                </Alert>
+            ) : null}
+            {mustFix.length && !running ? (
+                <Alert color="orange" p="xs" title={`Before sending, fix ${mustFix.length === 1 ? "this" : `these ${mustFix.length} things`}`}>
+                    <ul className="proposal-notes">
+                        {mustFix.map((check, index) => (
+                            <li key={index}>{check.text}</li>
+                        ))}
+                    </ul>
+                </Alert>
+            ) : null}
+            <ProposalPreview
+                draft={draft}
+                fallback={
+                    <Paper withBorder p="sm" radius="md" className="proposal-document">
+                        <Markdown text={previewMarkdown(generated.markdown)} />
+                    </Paper>
+                }
+            />
+        </>
     );
 }
 
@@ -382,9 +394,9 @@ const SectionTitle = ({ icon: SIcon, title, right = null }) => (
 
 function DraftChat({ draft, busy, run, onDone }) {
     const [message, setMessage] = useState("");
-    // The server refuses chat edits while Wizz writes this proposal.
+    // The server refuses chat edits while Wizz writes this proposal or still works on the message before.
     const running = isWriting(draft);
-    const locked = busy || running;
+    const locked = busy || isWorking(draft);
     const send = () => {
         if (message.trim() && !locked)
             run("Wizz is working…", () => api.chatProposal(draft.id, { message: message.trim(), revision: draft.revision }), () => {
@@ -413,6 +425,14 @@ function DraftChat({ draft, busy, run, onDone }) {
                     </li>
                 ))}
             </ol>
+            {isChatting(draft) ? (
+                <Group gap="xs" mb="sm" role="status">
+                    <Loader size={14} />
+                    <Text size="sm" c="dimmed">
+                        Wizz is working on it…
+                    </Text>
+                </Group>
+            ) : null}
             <form
                 className="composer"
                 onSubmit={(event) => {
@@ -450,7 +470,14 @@ function DraftChat({ draft, busy, run, onDone }) {
 }
 
 function DraftView({ draft, busy, run }) {
-    const [section, setSection] = useState("details");
+    const [section, setSection] = useState(draft.generated ? "preview" : "details");
+    // A write that ends well while its step is open moves on to the preview.
+    const writeStatus = draft.writing?.status;
+    const lastStatus = useRef(writeStatus);
+    useEffect(() => {
+        if (lastStatus.current === "running" && writeStatus === "done") setSection((s) => (s === "write" ? "preview" : s));
+        lastStatus.current = writeStatus;
+    }, [writeStatus]);
     const [edit, setEdit] = useState(null);
     const current = edit || draft.question;
     const answered = draft.answered || [];
@@ -492,7 +519,8 @@ function DraftView({ draft, busy, run }) {
                 data={[
                     { value: "details", label: <StepLabel icon={IconListDetails} text="Details" /> },
                     { value: "chat", label: <StepLabel icon={IconMessageChatbot} text="Ask Wizz" /> },
-                    { value: "review", label: <StepLabel icon={IconFileExport} text="Export" /> },
+                    { value: "write", label: <StepLabel icon={IconWand} text="Write" /> },
+                    { value: "preview", label: <StepLabel icon={IconEye} text="Preview" /> },
                 ]}
             />
 
@@ -514,8 +542,8 @@ function DraftView({ draft, busy, run }) {
                                 <Text size="sm" c="dimmed">
                                     {deferred ? "You can fill in deferred answers below." : "Your brief is ready to review."}
                                 </Text>
-                                <Button rightSection={<IconChevronRight size={16} />} onClick={() => setSection("review")} disabled={busy}>
-                                    Review & export
+                                <Button rightSection={<IconChevronRight size={16} />} onClick={() => setSection("write")} disabled={busy}>
+                                    Write the proposal
                                 </Button>
                             </Stack>
                         )}
@@ -553,7 +581,8 @@ function DraftView({ draft, busy, run }) {
                 </Stack>
             ) : null}
             {section === "chat" ? <DraftChat draft={draft} busy={busy} run={run} onDone={() => setEdit(null)} /> : null}
-            {section === "review" ? <Review draft={draft} busy={busy} run={run} /> : null}
+            {section === "write" ? <Write draft={draft} busy={busy} run={run} onPreview={() => setSection("preview")} /> : null}
+            {section === "preview" ? <Preview draft={draft} onWrite={() => setSection("write")} /> : null}
         </Stack>
     );
 }
@@ -576,7 +605,7 @@ function NewProposal({ opened, onClose, branches, busy, onCreate }) {
     const body = (
         <Stack gap="md">
             <Text size="sm" c="dimmed">
-                Capture the brief, review licence prices and prepare a Google Doc.
+                Capture the brief, let Wizz write the proposal, preview it and download the Word or PDF.
             </Text>
             {branches.length ? (
                 <SegmentedControl
@@ -678,16 +707,16 @@ export default function ProposalsPage() {
     // meanwhile; a background write never changes the revision, so the next check still picks its end up).
     const mergeDraft = (fresh) =>
         setDrafts((items) => (items || []).map((item) => (item.id === fresh.id && !(item.revision > fresh.revision) ? fresh : item)));
-    // Every draft Wizz is writing in the background (the open one, or rows in the list): check them every few seconds
-    // until each write ends.
-    const writingIds = (drafts || [])
-        .filter(isWriting)
+    // Every draft Wizz is working on in the background (the open one, or rows in the list): check them every few seconds
+    // until it ends.
+    const workingIds = (drafts || [])
+        .filter(isWorking)
         .map((item) => item.id)
         .sort()
         .join(",");
     useEffect(() => {
-        if (!writingIds) return undefined;
-        const ids = writingIds.split(",");
+        if (!workingIds) return undefined;
+        const ids = workingIds.split(",");
         const abort = new AbortController();
         let timer = 0;
         const check = async () => {
@@ -709,7 +738,7 @@ export default function ProposalsPage() {
             abort.abort();
             window.clearTimeout(timer);
         };
-    }, [writingIds]);
+    }, [workingIds]);
     const run = async (label, operation, onDone) => {
         if (busy || conflict) return;
         setBusy(label);
@@ -720,20 +749,21 @@ export default function ProposalsPage() {
             onDone?.(saved);
         } catch (error) {
             const e = toApiError(error);
-            if (e.code === "WRITE_RUNNING" && draftId) {
-                // Wizz is writing this draft (started on another device or in Admin): follow that write instead, so the
+            const working = ["WRITE_RUNNING", "CHAT_RUNNING"].includes(e.code);
+            if (working && draftId) {
+                // Wizz is working on this draft (started on another device or in Admin): follow that instead, so the
                 // page locks and shows its progress.
                 try {
                     const fresh = await api.getProposal(draftId);
                     if (fresh?.id) mergeDraft(fresh);
-                    if (isWriting(fresh)) return;
+                    if (isWorking(fresh)) return;
                 } catch {
                     // could not read it: show the message below
                 }
             }
             setProblem(friendlyMessage(error));
-            // 409 WRITE_RUNNING is Wizz still writing this draft (try again when it is ready), not an edit conflict.
-            setConflict(e.status === 409 && e.code !== "WRITE_RUNNING");
+            // Wizz still working on this draft (try again when it is ready) is not an edit conflict.
+            setConflict(e.status === 409 && !working);
         } finally {
             setBusy("");
         }

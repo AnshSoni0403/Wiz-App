@@ -31,13 +31,12 @@ export const deleteConversation = async (id) => unwrap(await api.delete(ENDPOINT
 /** A document Wizz is making / made from chat: `{ id, kind, format, status, title, google, downloads, … }`. */
 export const getDocument = async (id, { signal } = {}) => unwrap(await api.get(ENDPOINTS.WIZZ.DOCUMENT(id), { signal }));
 
-/** Downloads one file of a chat document (type: "pdf" | "docx" | "xlsx") and saves it on the device. */
-export const downloadDocument = async (id, type) => {
+/** GETs a file as a blob response; a failure carries the server's own message (its JSON arrives as a blob too). */
+export const getFile = async (url, options = {}) => {
     let res;
     try {
-        res = await api.get(ENDPOINTS.WIZZ.DOCUMENT_FILE(id), { params: { type }, responseType: "blob", timeout: 120000 });
+        res = await api.get(url, { responseType: "blob", timeout: 120000, ...options });
     } catch (error) {
-        // A failed request's JSON envelope also arrives as a blob: read it so the server's message and code are shown.
         const data = error?.response?.data;
         if (typeof Blob !== "undefined" && data instanceof Blob && /json/i.test(data.type || "")) {
             try {
@@ -50,8 +49,13 @@ export const downloadDocument = async (id, type) => {
     }
     // An error comes back as a JSON envelope inside the blob.
     if (res.data?.type?.includes("application/json")) unwrap({ ...res, data: JSON.parse(await res.data.text()) });
+    return res;
+};
+
+/** Saves a file from getFile on the device, under the server's name for it. */
+export const saveFile = (res, fallbackName) => {
     const disposition = res.headers?.["content-disposition"] || "";
-    const name = decodeURIComponent(disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1] || "") || disposition.match(/filename="([^"]+)"/i)?.[1] || `wizz-document.${type}`;
+    const name = decodeURIComponent(disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1] || "") || disposition.match(/filename="([^"]+)"/i)?.[1] || fallbackName;
     const url = URL.createObjectURL(res.data);
     const a = document.createElement("a");
     a.href = url;
@@ -61,6 +65,9 @@ export const downloadDocument = async (id, type) => {
     a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 };
+
+/** Downloads one file of a chat document (type: "pdf" | "docx" | "xlsx") and saves it on the device. */
+export const downloadDocument = async (id, type) => saveFile(await getFile(ENDPOINTS.WIZZ.DOCUMENT_FILE(id), { params: { type } }), `wizz-document.${type}`);
 
 /**
  * Ask the Knowledge Base Agent.

@@ -2,7 +2,7 @@
 
 Wizz is Marwiz Vision's AI assistant app for staff. The **Knowledge Base Agent** provides cited
 answers and media. The **Proposal Making Agent** shares drafts with Admin and provides guided
-intake, draft chat, licence pricing, and Google Docs export.
+intake, draft chat, licence pricing, a page-by-page preview, and Word / PDF downloads.
 
 - React 18 + Vite 7, react-router v6, axios (cookie session, `withCredentials: true`)
 - `vite-plugin-pwa` for the web manifest and service worker
