@@ -16,7 +16,7 @@ body,
 }
 
 .app {
-    height: 100dvh;
+    height: var(--app-height, 100dvh); /* --app-height: above the iOS keyboard (src/pwa/nativeFeel.js) */
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -282,5 +282,66 @@ body,
     .app-toasts {
         bottom: 20px;
         left: calc(50% + var(--rail-width) / 2);
+    }
+}
+
+/* ---------- app feel on phones ---------- */
+html {
+    touch-action: pan-x pan-y; /* no pinch or double-tap zoom */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+/* iOS zooms the page into any text box with text smaller than 16px. The chat box is already bigger. */
+@media (pointer: coarse) {
+    input,
+    select,
+    textarea:not(.composer__input textarea) {
+        font-size: 16px !important;
+    }
+}
+
+/* Holding a button or a menu item is not text selection. */
+button,
+.main-nav,
+.topbar {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.keyboard-open {
+    --safe-bottom: 0px;
+}
+
+/* Bottom sheets: exactly the screen's width, flush with the bottom edge, never moved sideways. */
+.sheet-content,
+.tk-sheet--bottom {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    scroll-padding-bottom: 84px; /* a text box being typed in stays above the sticky buttons */
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+/* Sheets and dialogs also end above the keyboard. */
+.keyboard-open .mantine-Drawer-inner,
+.keyboard-open .mantine-Modal-inner {
+    bottom: auto;
+    height: var(--app-height);
+}
+
+.keyboard-open .sheet-content,
+.keyboard-open .tk-sheet--bottom {
+    max-height: calc(var(--app-height) - 12px);
+}
+
+@media (max-width: 767px) {
+    .keyboard-open .main-nav {
+        display: none;
     }
 }

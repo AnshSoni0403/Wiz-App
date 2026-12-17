@@ -630,7 +630,7 @@ function NewProposal({ opened, onClose, branches, busy, onCreate }) {
             {body}
         </Modal>
     ) : (
-        <Drawer opened={opened} onClose={onClose} position="bottom" size="auto" title={<Text fw={600}>New proposal</Text>} className="sheet-drawer">
+        <Drawer opened={opened} onClose={onClose} position="bottom" size="auto" title={<Text fw={600}>New proposal</Text>} classNames={{ content: "sheet-content" }}>
             {body}
         </Drawer>
     );

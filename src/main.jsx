@@ -5,6 +5,7 @@ import "@mantine/core/styles.layer.css";
 import "@mantine/notifications/styles.layer.css";
 import ReactDOM from "react-dom/client";
 import "./pwa/installPrompt"; // capture beforeinstallprompt before React mounts
+import "./pwa/nativeFeel"; // no page zoom, steady layout above the keyboard
 import App from "./App";
 import { theme, cssVariablesResolver } from "./theme";
 import "./styles/theme.css";
