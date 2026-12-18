@@ -1,0 +1,173 @@
+/* Sales Agent: campaign list, one campaign, the Sales chat cards. Colours come from theme.css tokens. */
+
+/* ---------- campaigns ---------- */
+.sales-ask {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: var(--brand-soft);
+    border: 1px solid #efe3cd;
+    border-radius: var(--radius-lg);
+    color: var(--text);
+    text-decoration: none;
+    transition: border-color 0.15s, transform 0.1s;
+}
+
+.sales-ask:hover {
+    border-color: var(--border-strong);
+}
+
+.sales-ask:active {
+    transform: scale(0.995);
+}
+
+.sales-ask__text {
+    flex: 1;
+    min-width: 0;
+}
+
+.sales-row {
+    align-items: flex-start;
+}
+
+.sales-row > .mantine-ThemeIcon-root,
+.sales-row > .proposal-row__chevron {
+    align-self: center;
+}
+
+.sales-row__numbers {
+    margin-top: 2px;
+    color: var(--text);
+}
+
+/* ---------- one campaign ---------- */
+.sales-stat {
+    min-width: 0;
+}
+
+.sales-stat__value {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+}
+
+.sales-stat--good .sales-stat__value {
+    color: var(--success);
+}
+
+.sales-stat--bad .sales-stat__value {
+    color: var(--danger);
+}
+
+.sales-steps .mantine-Accordion-control {
+    padding-inline: 10px;
+}
+
+.sales-steps .mantine-Accordion-label {
+    min-width: 0;
+}
+
+.sales-step__text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.55;
+}
+
+.sales-mailbox {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    min-width: 0;
+}
+
+/* The "Ask Wizz about this campaign" button stays above the content at the bottom of the screen. */
+.sales-campaign__ask {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 4;
+    padding: 10px 14px calc(12px + var(--safe-bottom, 0px));
+    background: linear-gradient(to top, var(--canvas) 70%, rgba(246, 243, 237, 0));
+    pointer-events: none;
+}
+
+.sales-campaign__ask > * {
+    pointer-events: auto;
+    max-width: 520px;
+    margin-inline: auto;
+    box-shadow: 0 8px 20px rgba(var(--brand-rgb), 0.3);
+}
+
+.sales-campaign__spacer {
+    height: 64px;
+}
+
+/* ---------- the chat ---------- */
+.sales-welcome {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.sales-suggest {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    max-width: 740px;
+    margin-inline: auto;
+    scrollbar-width: none;
+}
+
+.sales-suggest::-webkit-scrollbar {
+    display: none;
+}
+
+.sales-suggest > * {
+    flex-shrink: 0;
+}
+
+.sales-time {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.sales-link {
+    align-self: flex-start;
+}
+
+.sales-card--muted {
+    opacity: 0.7;
+}
+
+.sales-card--danger.task-card--pending {
+    border-color: var(--danger);
+}
+
+.sales-card__items,
+.sales-card__lines {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.sales-card__lines {
+    padding-left: 18px;
+    list-style: disc;
+    gap: 2px;
+    font-size: 14px;
+}
+
+.sales-card__old {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}

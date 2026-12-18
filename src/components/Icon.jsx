@@ -58,6 +58,9 @@ import {
     IconProgress,
     IconBan,
     IconMessageCircleQuestion,
+    IconTargetArrow,
+    IconMail,
+    IconArrowBackUp,
 } from "@tabler/icons-react";
 
 const ICONS = {
@@ -67,6 +70,7 @@ const ICONS = {
     ask: IconMessageChatbot,
     proposal: IconFileDescription,
     tasks: IconChecklist,
+    sales: IconTargetArrow,
     users: IconUsers,
     team: IconUsersGroup,
     user: IconUser,
@@ -105,6 +109,8 @@ const ICONS = {
     paperclip: IconPaperclip,
     camera: IconCamera,
     message: IconMessage,
+    mail: IconMail,
+    undo: IconArrowBackUp,
     question: IconMessageCircleQuestion,
     list: IconList,
     eye: IconEye,

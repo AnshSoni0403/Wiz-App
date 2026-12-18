@@ -10,8 +10,9 @@
  */
 import KnowledgeChatPage from "../pages/knowledge/KnowledgeChatPage";
 import ProposalsPage from "../pages/proposals/ProposalsPage";
+import SalesPage from "../pages/sales/SalesPage";
 import TasksPage from "../pages/tasks/TasksPage";
-import { canUseProposals, canUseTasks } from "./access";
+import { canUseProposals, canUseSales, canUseTasks } from "./access";
 
 export const AGENTS = [
     {
@@ -32,6 +33,17 @@ export const AGENTS = [
         enabled: true,
         isAvailable: canUseProposals,
         Component: ProposalsPage,
+    },
+    {
+        // Campaigns with their emails and replies, and the Sales chat ("sales/chat"); a campaign is "sales/<id>".
+        key: "sales",
+        label: "Sales",
+        icon: "sales",
+        path: "/sales",
+        routePath: "sales/:campaignId?",
+        enabled: true,
+        isAvailable: canUseSales,
+        Component: SalesPage,
     },
     {
         key: "tasks",

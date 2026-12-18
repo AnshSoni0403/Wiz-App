@@ -28,5 +28,11 @@ export const canUseTasks = (wizz) => {
     return isStaff(wizz);
 };
 
+/**
+ * Sales Agent: staff roles (not partners) whose role has Sales ticked. The tab only shows when the server says
+ * `agents.sales === true` in /wizz/me, so a server without the Sales Agent never shows an empty tab.
+ */
+export const canUseSales = (wizz) => isStaff(wizz) && wizz?.agents?.sales === true;
+
 /** Task role from /wizz/me when present ("owner" | "branch_head" | "team_lead" | "staff"). */
 export const taskRoleOf = (wizz) => wizz?.tasks?.role || (wizz?.isOwner ? "owner" : "staff");

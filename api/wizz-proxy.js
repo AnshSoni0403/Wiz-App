@@ -50,6 +50,16 @@ const taskRoutes = [
     route(["POST"], "wizz/kb-uploads/parts/[a-f\\d]{32}/finish"),
     route(["GET", "DELETE"], `wizz/kb-uploads/${ID}`),
     route(["POST"], `wizz/kb-uploads/${ID}/commit`),
+    // Sales Agent: the campaigns with their emails (read only), the reply count, and the Sales chat. Changes go through
+    // the chat; a start, an approval or a send is only a card until the member confirms it. The backend checks the
+    // Sales role and campaign rights on every call.
+    route(["GET"], "wizz/sales/email/campaigns"),
+    route(["GET"], `wizz/sales/email/campaigns/${ID}`),
+    route(["GET"], "wizz/sales/email/inbox/summary"),
+    route(["GET", "DELETE"], "wizz/sales/assistant"),
+    route(["POST"], "wizz/sales/assistant/messages"),
+    route(["POST"], `wizz/sales/assistant/actions/${ID}/(confirm|cancel)`),
+    route(["POST"], `wizz/sales/assistant/changes/${ID}/undo`),
 ];
 // Evidence downloads are files (images, PDFs, ...), not JSON.
 const taskAttachmentPath = new RegExp(`^/api/v1/tasks/${ID}/attachments/${ID}$`);
