@@ -31,7 +31,7 @@ export const theme = createTheme({
         Textarea: { defaultProps: { size: "sm", radius: "md", autosize: true, minRows: 1, maxRows: 6 } },
         Select: { defaultProps: { size: "sm", radius: "md", comboboxProps: { shadow: "md" } } },
         MultiSelect: { defaultProps: { size: "sm", radius: "md", comboboxProps: { shadow: "md" } } },
-        SegmentedControl: { defaultProps: { radius: "xl", size: "xs", fullWidth: true } },
+        SegmentedControl: { defaultProps: { radius: "xl", size: "sm", fullWidth: true } },
         Tabs: { defaultProps: { variant: "pills", radius: "xl" } },
         Drawer: { defaultProps: { radius: "lg", overlayProps: { backgroundOpacity: 0.35, blur: 2 } } },
         Modal: { defaultProps: { radius: "lg", centered: true, overlayProps: { backgroundOpacity: 0.35, blur: 2 } } },

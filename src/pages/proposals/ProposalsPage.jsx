@@ -830,7 +830,7 @@ export default function ProposalsPage() {
             </div>
 
             {!inDraft ? (
-                <ActionIcon className="fab" size={54} radius="xl" variant="filled" aria-label="New proposal" onClick={() => setCreating(true)} disabled={Boolean(busy)}>
+                <ActionIcon className="fab" size={56} radius="xl" variant="filled" color="gold" c="white" aria-label="New proposal" onClick={() => setCreating(true)} disabled={Boolean(busy)}>
                     <IconPlus size={24} stroke={2} />
                 </ActionIcon>
             ) : null}

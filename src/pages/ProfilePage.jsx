@@ -81,7 +81,7 @@ const ProfilePage = () => {
                     />
                     {branches.length > 1 ? (
                         <SettingsRow
-                            icon="home"
+                            icon="sparkle"
                             label="Answer for branch"
                             description="Choose which branch Wizz uses for your questions."
                             right={<BranchPicker branches={branches} value={answerBranch} onChange={setAnswerBranch} />}

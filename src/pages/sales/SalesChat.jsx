@@ -402,7 +402,7 @@ export default function SalesChat({ campaignId = "" }) {
                 {chat && !messages.length ? (
                     <div className="sales-suggest" role="group" aria-label="Suggestions">
                         {suggestions.map((s) => (
-                            <Button key={s} size="compact-sm" variant="default" radius="xl" onClick={() => send(s)} disabled={busy}>
+                            <Button key={s} size="compact-md" variant="default" radius="xl" fw={500} onClick={() => send(s)} disabled={busy}>
                                 {s}
                             </Button>
                         ))}

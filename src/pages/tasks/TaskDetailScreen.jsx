@@ -369,9 +369,11 @@ const TaskDetailScreen = ({ basePath }) => {
                                 "—"
                             )}
                         </Fact>
-                        <Fact icon="user" label="Assigned by">
-                            {task.createdByName || "—"}
-                        </Fact>
+                        {task.createdByName ? (
+                            <Fact icon="user" label="Assigned by">
+                                {task.createdByName}
+                            </Fact>
+                        ) : null}
                         {task.watchers?.length ? (
                             <Fact icon="eye" label="Watching">
                                 {task.watchers.map((w) => w.employeeName || w.name).join(", ")}
@@ -382,6 +384,43 @@ const TaskDetailScreen = ({ basePath }) => {
                         <Text size="xs" c="dimmed" mt={6}>
                             Times in {task.timezone}
                         </Text>
+                    ) : null}
+                    {primary || secondary.length ? (
+                        <Group gap={8} wrap="nowrap" mt="md" className="tk-hero__actions" aria-label="Status actions">
+                            {primary ? (
+                                <Button
+                                    flex={1}
+                                    color="gold"
+                                    leftSection={<Icon name={STATUS_ICONS[primary] || "check"} size={16} />}
+                                    loading={busy === "status"}
+                                    disabled={Boolean(busy) && busy !== "status"}
+                                    onClick={() => changeStatus(primary)}
+                                >
+                                    {actionLabel(task, primary)}
+                                </Button>
+                            ) : null}
+                            {secondary.length ? (
+                                <Menu position="bottom-end" width={210}>
+                                    <Menu.Target>
+                                        <Button variant="default" flex={primary ? undefined : 1} rightSection={<Icon name="chevron-down" size={14} />} disabled={Boolean(busy)}>
+                                            {primary ? "More" : "Change status"}
+                                        </Button>
+                                    </Menu.Target>
+                                    <Menu.Dropdown>
+                                        {secondary.map((s) => (
+                                            <Menu.Item
+                                                key={s}
+                                                color={s === "cancelled" ? "red" : undefined}
+                                                leftSection={<Icon name={isReopen(task, s) ? "refresh" : STATUS_ICONS[s] || "check"} size={15} />}
+                                                onClick={() => changeStatus(s)}
+                                            >
+                                                {actionLabel(task, s)}
+                                            </Menu.Item>
+                                        ))}
+                                    </Menu.Dropdown>
+                                </Menu>
+                            ) : null}
+                        </Group>
                     ) : null}
                 </Card>
 
@@ -464,7 +503,7 @@ const TaskDetailScreen = ({ basePath }) => {
                             {checklist.length ? (
                                 <Stack gap={2}>
                                     {checklist.map((item) => (
-                                        <Group key={item._id} gap="xs" wrap="nowrap" className="tk-check">
+                                        <Group key={item._id} gap="xs" wrap="nowrap" className="tk-cl-row">
                                             <Checkbox
                                                 checked={Boolean(item.done)}
                                                 disabled={!canWork || Boolean(busy)}
@@ -583,45 +622,8 @@ const TaskDetailScreen = ({ basePath }) => {
             <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
             <input ref={fileRef} type="file" accept={ACCEPT} hidden onChange={onFile} />
 
-            {primary || secondary.length || p.canComment !== false ? (
+            {p.canComment !== false ? (
                 <div className="tk-dock">
-                    {primary || secondary.length ? (
-                        <Group gap={6} wrap="nowrap" className="tk-dock__actions" aria-label="Status actions">
-                            {primary ? (
-                                <Button
-                                    flex={1}
-                                    color="gold"
-                                    leftSection={<Icon name={STATUS_ICONS[primary] || "check"} size={16} />}
-                                    loading={busy === "status"}
-                                    disabled={Boolean(busy) && busy !== "status"}
-                                    onClick={() => changeStatus(primary)}
-                                >
-                                    {actionLabel(task, primary)}
-                                </Button>
-                            ) : null}
-                            {secondary.length ? (
-                                <Menu position="top-end" width={210}>
-                                    <Menu.Target>
-                                        <Button variant="default" flex={primary ? undefined : 1} rightSection={<Icon name="chevron-down" size={14} />} disabled={Boolean(busy)}>
-                                            {primary ? "More" : "Change status"}
-                                        </Button>
-                                    </Menu.Target>
-                                    <Menu.Dropdown>
-                                        {secondary.map((s) => (
-                                            <Menu.Item
-                                                key={s}
-                                                color={s === "cancelled" ? "red" : undefined}
-                                                leftSection={<Icon name={isReopen(task, s) ? "refresh" : STATUS_ICONS[s] || "check"} size={15} />}
-                                                onClick={() => changeStatus(s)}
-                                            >
-                                                {actionLabel(task, s)}
-                                            </Menu.Item>
-                                        ))}
-                                    </Menu.Dropdown>
-                                </Menu>
-                            ) : null}
-                        </Group>
-                    ) : null}
                     {p.canComment !== false ? (
                         <form className="tk-composer" onSubmit={sendComment}>
                             {canWork ? (

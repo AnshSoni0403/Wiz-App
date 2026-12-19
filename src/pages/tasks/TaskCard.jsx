@@ -74,6 +74,22 @@ export const QuickCheck = ({ task, onComplete }) => {
     );
 };
 
+/**
+ * The done circle's column in a list that has one: every row keeps it, so titles line up. A closed task shows a
+ * filled tick; a task this person can't complete keeps an empty slot.
+ */
+const CheckSlot = ({ task, onComplete }) => {
+    if (CLOSED.includes(task.status)) {
+        return (
+            <span className={`tk-check tk-check--static ${task.status === "completed" || task.status === "verified" ? "tk-check--closed" : ""}`} aria-hidden="true">
+                <Icon name="check" size={13} stroke={3} />
+            </span>
+        );
+    }
+    const can = Boolean(task?.permissions?.isAssignee && (task.permissions.allowedStatuses || []).includes("completed"));
+    return can ? <QuickCheck task={task} onComplete={onComplete} /> : <span className="tk-check tk-check--static tk-check--blank" aria-hidden="true" />;
+};
+
 /** One task in a list; the whole card opens the task. `onComplete` adds the one-tap done circle (assignee only). */
 const TaskCard = ({ task, to, showAssignees = false, onComplete = null, style }) => {
     const due = dueLabel(task);
@@ -89,14 +105,25 @@ const TaskCard = ({ task, to, showAssignees = false, onComplete = null, style })
             aria-label={`Task ${task.title}, ${statusLabel(task)}${due ? `, ${due}` : ""}`}
         >
             <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
-                <QuickCheck task={task} onComplete={onComplete} />
+                {onComplete ? <CheckSlot task={task} onComplete={onComplete} /> : null}
                 <div className="tk-card__main">
-                    <Group gap={6} wrap="nowrap" className="tk-card__line">
-                        <Text component="span" fw={600} size="sm" lineClamp={1} className="tk-card__title">
+                    <Group gap={8} wrap="nowrap" align="flex-start" justify="space-between" className="tk-card__line">
+                        <Text component="span" fw={600} size="sm" lineClamp={2} className="tk-card__title">
                             {task.title}
                         </Text>
+                        <StatusChip task={task} size="xs" />
                     </Group>
-                    <Group gap={10} mt={4} className="tk-meta" wrap="wrap">
+                    <Group gap={10} mt={6} className="tk-meta" wrap="wrap">
+                        {task.priority === "high" || task.priority === "urgent" ? (
+                            <span className={`tk-meta__item tk-meta__prio tk-meta__prio--${task.priority}`}>
+                                <Icon name="flag" size={13} /> {PRIORITY_LABELS[task.priority]}
+                            </span>
+                        ) : null}
+                        {task.needsFollowUp ? (
+                            <span className="tk-meta__item tk-meta__item--warn">
+                                <Icon name="flag" size={13} /> Update asked
+                            </span>
+                        ) : null}
                         {due ? (
                             <span className={task.isOverdue ? "tk-meta__item tk-meta__item--danger" : "tk-meta__item"}>
                                 <Icon name="due" size={13} /> {due}
@@ -122,20 +149,11 @@ const TaskCard = ({ task, to, showAssignees = false, onComplete = null, style })
                                 <Icon name="paperclip" size={13} /> {task.attachmentCount}
                             </span>
                         ) : null}
-                    </Group>
-                </div>
-                <div className="tk-card__side">
-                    <StatusChip task={task} size="xs" />
-                    <Group gap={4} wrap="nowrap" justify="flex-end">
-                        {task.needsFollowUp ? (
-                            <Tooltip label="Update requested">
-                                <span className="tk-flag" aria-label="Update requested">
-                                    <Icon name="flag" size={14} />
-                                </span>
-                            </Tooltip>
+                        {showAssignees ? (
+                            <span className="tk-meta__people">
+                                <AssigneeAvatars task={task} size={20} />
+                            </span>
                         ) : null}
-                        <PriorityTag priority={task.priority} size="xs" />
-                        {showAssignees ? <AssigneeAvatars task={task} size={20} /> : null}
                     </Group>
                 </div>
             </Group>

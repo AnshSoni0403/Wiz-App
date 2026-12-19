@@ -482,7 +482,6 @@ const TaskListScreen = ({ access, basePath }) => {
                                 value={mode}
                                 fullWidth
                                 radius="xl"
-                                size="xs"
                                 data={[
                                     { value: "mine", label: "Mine" },
                                     { value: "team", label: "Team" },
@@ -649,7 +648,7 @@ const TaskListScreen = ({ access, basePath }) => {
                                                     style={{ "--i": Math.min(i, 8) }}
                                                     to={`${basePath}/${encodeURIComponent(t._id)}`}
                                                     showAssignees={showAssignees}
-                                                    onComplete={CLOSED_STATUSES.includes(t.status) ? null : completeTask}
+                                                    onComplete={completeTask}
                                                 />
                                             ))}
                                         </Stack>

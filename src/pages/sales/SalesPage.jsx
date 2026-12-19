@@ -71,7 +71,7 @@ function AskCard({ needsReply }) {
                 <Alert color="orange" p="xs" icon={<IconMail size={16} />}>
                     <Group justify="space-between" gap="xs" wrap="nowrap">
                         <Text size="sm">{plural(needsReply, "reply needs", "replies need")} an answer</Text>
-                        <Button size="compact-xs" variant="light" color="orange" onClick={() => navigate("/sales/chat", { state: { prefill: "Who replied and needs an answer?" } })}>
+                        <Button size="compact-sm" variant="light" color="orange" onClick={() => navigate("/sales/chat", { state: { prefill: "Who replied and needs an answer?" } })}>
                             Ask Wizz
                         </Button>
                     </Group>

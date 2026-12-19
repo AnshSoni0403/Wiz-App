@@ -148,7 +148,7 @@ export const AssistantMessage = ({ message, branches, children = null }) => (
                     <CopyButton value={message.text} timeout={1500}>
                         {({ copied, copy }) => (
                             <Tooltip label={copied ? "Copied" : "Copy"} withArrow>
-                                <ActionIcon size="sm" variant="subtle" color={copied ? "teal" : "gray"} onClick={copy} aria-label={copied ? "Copied" : "Copy answer"}>
+                                <ActionIcon size={32} variant="subtle" color={copied ? "teal" : "gray"} onClick={copy} aria-label={copied ? "Copied" : "Copy answer"}>
                                     {copied ? <IconCheck size={14} /> : <IconCopy size={14} stroke={1.75} />}
                                 </ActionIcon>
                             </Tooltip>

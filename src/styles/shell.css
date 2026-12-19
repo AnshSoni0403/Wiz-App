@@ -345,3 +345,15 @@ button,
         display: none;
     }
 }
+
+/* A floating + button never covers the last row: the list scrolls clear of it. */
+.page:has(> .fab) > .page__body:not(:has(> .tk-fab-spacer)) {
+    padding-bottom: calc(88px + var(--safe-bottom, 0px));
+}
+
+/* A disabled icon button with no background just fades; no grey box. */
+.mantine-ActionIcon-root[data-variant="subtle"]:disabled,
+.mantine-ActionIcon-root[data-variant="subtle"][data-disabled] {
+    background: transparent;
+    opacity: 0.4;
+}

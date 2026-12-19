@@ -141,7 +141,7 @@ const NotificationsDrawer = ({ tasksPath = "/tasks" }) => {
             }
             classNames={{ header: "inbox__header", body: "inbox__body" }}
             styles={{ header: { padding: "calc(10px + var(--safe-top)) 12px 10px 16px" } }}
-            closeButtonProps={{ "aria-label": "Close notifications" }}
+            closeButtonProps={{ "aria-label": "Close notifications", size: "lg" }}
         >
             <Group gap="xs" wrap="nowrap" px="md" py="xs" className="inbox__tools">
                 <SegmentedControl

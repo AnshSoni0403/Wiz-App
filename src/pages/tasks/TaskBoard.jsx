@@ -100,7 +100,7 @@ const BoardCard = ({ task, to, showAssignees, onMove, dragging, onDragStart, onD
                         {showAssignees ? <AssigneeAvatars task={task} size={20} /> : null}
                     </Group>
                     {next ? (
-                        <Button size="compact-xs" radius="xl" variant="light" color={next.col.key === "done" ? "teal" : "gold"} leftSection={<Icon name={next.icon} size={12} />} onClick={() => onMove(task, next.col)}>
+                        <Button size="compact-sm" radius="xl" variant="light" color={next.col.key === "done" ? "teal" : "gold"} leftSection={<Icon name={next.icon} size={13} />} onClick={() => onMove(task, next.col)}>
                             {next.label}
                         </Button>
                     ) : null}
