@@ -39,6 +39,12 @@ export const isIos = () => {
 /** iPhone only (not iPad). */
 export const isIphone = () => typeof navigator !== "undefined" && /iphone|ipod/i.test(navigator.userAgent || "");
 
+/**
+ * Inside the iOS App Store package (WKWebView wrapper). The wrapper adds "WizzApp-iOS" to its user agent
+ * (docs/IOS_PACKAGE.md). There the app grants the microphone itself, so iOS asks only once and never forgets.
+ */
+export const isNativeIosApp = () => typeof navigator !== "undefined" && /WizzApp-iOS/.test(navigator.userAgent || "");
+
 export const useInstallPrompt = () => {
     const canInstall = useSyncExternalStore(
         subscribe,

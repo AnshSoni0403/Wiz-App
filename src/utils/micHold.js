@@ -1,11 +1,14 @@
 /*
  * iPhone only. Safari drops a web app's microphone permission soon after the mic goes off, so the next tap fails or asks
- * again. Between two questions (Wizz thinking, speaking, or waiting for a tap) this keeps the mic held, so the
+ * again. While Wizz waits for the next tap this keeps the mic held, so the
  * permission stays for as long as the chat is open. Nothing listens to the held mic: it is not recorded or sent.
- * It is let go just before the speech recogniser opens the mic, because the two can't share it.
+ * It is let go just before the speech recogniser opens the mic, because the two can't share it, and before Wizz speaks,
+ * because iPhone keeps Wizz's voice silent while a mic is held. Not used in the iOS app package (it grants the mic itself).
  */
 
-const CONSTRAINTS = { audio: { echoCancellation: false } }; // echo cancelling would turn down Wizz's voice
+import { isNativeIosApp } from "../pwa/installPrompt";
+
+const CONSTRAINTS ={ audio: { echoCancellation: false } }; // echo cancelling would turn down Wizz's voice
 
 let stream = null;
 let request = 0; // a newer hold or release makes an older, still waiting one void
@@ -30,8 +33,12 @@ const open = async () => {
     stream = opened;
 };
 
-/** Keeps the mic after a turn. Never asks twice: if iPhone refuses, the next tap deals with it. */
+/**
+ * Keeps the mic after a turn. Never asks twice: if iPhone refuses, the next tap deals with it.
+ * Not in the iOS app package: it grants the mic itself, so there is nothing to keep alive.
+ */
 export const holdMic = async () => {
+    if (isNativeIosApp()) return;
     if (refused || isHeld() || document.hidden || !navigator.mediaDevices?.getUserMedia) return;
     try {
         await open();

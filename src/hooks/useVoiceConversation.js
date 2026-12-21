@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import config from "../config";
-import { isIphone, isStandalone } from "../pwa/installPrompt";
+import { isIphone, isNativeIosApp, isStandalone } from "../pwa/installPrompt";
 import { askForMic, holdMic, releaseHeldMic } from "../utils/micHold";
 import { voiceFiller } from "../utils/voiceFiller";
 
@@ -21,6 +21,8 @@ const STOP_WAIT_MS = 1500; // some browsers never report the end after stop(); c
 const IPHONE_FAILED_MS = 1000; // a round this short on iPhone means the mic didn't open properly, not silence
 const CUE_FIRST_MS = 900; // "Wait a minute, I'm ..." if the answer takes this long
 const CUE_REPEAT_MS = 14000; // one reassurance after that
+const IPHONE_SPEAK_DELAY_MS = 250; // lets iPhone switch its audio from the mic back to the speaker
+const SPEAK_START_MS = 4000; // an utterance that hasn't started by then was dropped
 
 const getRecognition = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
@@ -35,7 +37,9 @@ const getRecognition = () => window.SpeechRecognition || window.webkitSpeechReco
 const isAndroid = () => /Android/i.test(navigator.userAgent || "");
 
 const iphoneMicSteps = () =>
-    isStandalone()
+    isNativeIosApp()
+        ? "The microphone is off for Wizz. Open iPhone Settings → Wizz and turn on Microphone and Speech Recognition, then try again."
+        : isStandalone()
         ? "The microphone is still off. Close Wizz fully, open it again and tap Allow. If no question appears, check iPhone Settings → Safari → Microphone."
         : "The microphone is still off. In Safari, open the page menu → Website Settings → Microphone → Allow, then try again.";
 
@@ -103,7 +107,9 @@ const unlockSpeech = () => {
     const synth = window.speechSynthesis;
     const Utterance = window.SpeechSynthesisUtterance;
     if (!synth || !Utterance) return;
-    synth.speak(new Utterance(" "));
+    const silent = new Utterance("."); // iOS can skip a blank utterance, and then nothing is unlocked
+    silent.volume = 0;
+    synth.speak(silent);
     speechUnlocked = true;
 };
 
@@ -122,7 +128,7 @@ const pickVoice = () => {
 };
 
 const clearTimers = (s) => {
-    for (const key of ["silenceTimer", "noSpeechTimer", "restartTimer", "stopTimer", "cueTimer", "cueAgainTimer"]) {
+    for (const key of ["silenceTimer", "noSpeechTimer", "restartTimer", "stopTimer", "cueTimer", "cueAgainTimer", "speakTimer"]) {
         window.clearTimeout(s[key]);
     }
 };
@@ -204,6 +210,12 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         setPhase(next);
     };
 
+    /*
+     * iPhone: Wizz's voice is silent while any mic capture is live (the held mic, or a recogniser still letting go),
+     * so the held mic is let go first and speech starts a moment later. iOS also drops an utterance spoken straight
+     * after cancel(), can leave speech paused, and loses the end event of an utterance nothing keeps a reference to:
+     * resume(), the short delay and s.utterance cover those, and a watchdog moves on from an utterance that never starts.
+     */
     const speak = (s, chunks, done) => {
         const synth = window.speechSynthesis;
         const Utterance = window.SpeechSynthesisUtterance;
@@ -214,12 +226,15 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         s.speechId += 1;
         const id = s.speechId;
         synth.cancel(); // fires onend for the old utterance, which is ignored by the id check
+        if (s.iphone) releaseHeldMic();
         const voice = pickVoice();
         const lang = navigator.language || "en-US";
         let index = 0;
         const next = () => {
+            window.clearTimeout(s.speakTimer);
             if (s.speechId !== id || sessionRef.current !== s) return;
             if (index >= chunks.length) {
+                s.utterance = null;
                 done?.();
                 return;
             }
@@ -227,12 +242,27 @@ export default function useVoiceConversation({ onSend, onDraft }) {
             index += 1;
             utterance.lang = lang;
             utterance.rate = 1.02;
+            utterance.volume = 1;
             if (voice) utterance.voice = voice;
-            utterance.onend = next;
-            utterance.onerror = next;
+            let ended = false;
+            const end = () => {
+                if (ended) return;
+                ended = true;
+                next();
+            };
+            utterance.onstart = () => window.clearTimeout(s.speakTimer);
+            utterance.onend = end;
+            utterance.onerror = end;
+            s.utterance = utterance;
+            synth.resume();
             synth.speak(utterance);
+            s.speakTimer = window.setTimeout(() => {
+                if (!synth.speaking) end(); // never started: don't leave the orb stuck on "speaking"
+            }, SPEAK_START_MS);
         };
-        next();
+        window.clearTimeout(s.speakTimer);
+        if (s.iphone) s.speakTimer = window.setTimeout(next, IPHONE_SPEAK_DELAY_MS);
+        else next();
     };
 
     /** Ends this listening round; onend then sends what was heard (or opens the next round). */
@@ -358,14 +388,17 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         setCaption(""); // don't leave Wizz's last words under "Listening…"
     };
 
-    /** Lets go of the microphone but keeps the session, its caption and "read more". */
-    const releaseMic = (s) => {
+    /**
+     * Lets go of the microphone but keeps the session, its caption and "read more".
+     * `hold: false` when Wizz is about to speak: on iPhone a held mic would silence the voice (speak() lets it go anyway).
+     */
+    const releaseMic = (s, { hold = true } = {}) => {
         dropRecognition(s);
         for (const key of ["silenceTimer", "noSpeechTimer", "restartTimer", "stopTimer"]) window.clearTimeout(s[key]);
         s.active = false;
         window.cancelAnimationFrame(s.frame);
         levelRef.current = 0;
-        if (s.iphone && s.micOpened) void holdMic();
+        if (hold && s.iphone && s.micOpened) void holdMic();
     };
 
     /** After Wizz has answered: mic stays off until the orb is tapped again. */
@@ -397,7 +430,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
 
     const submit = (s, text) => {
         // The turn is over: release the mic now so it isn't held while Wizz thinks and speaks.
-        releaseMic(s);
+        releaseMic(s, { hold: false });
         s.restarts = 0;
         // "Read more" after a shortened answer reads the rest; nothing is sent to Wizz.
         if (isReadMore(text) && readFull(s)) return;
@@ -523,7 +556,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
     const readMore = () => {
         const s = sessionRef.current;
         if (!s || !s.fullText) return;
-        releaseMic(s);
+        releaseMic(s, { hold: false });
         clearTimers(s);
         readFull(s);
     };
