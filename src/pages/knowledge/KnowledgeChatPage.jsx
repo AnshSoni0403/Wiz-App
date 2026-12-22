@@ -16,6 +16,7 @@ import { getConversation, sendChat } from "../../api/wizz.api";
 import { AI_NOT_CONFIGURED_MESSAGE, friendlyMessage, isRetryable, toApiError } from "../../utils/errors";
 import { firstName, localId } from "../../utils/format";
 import { answeredResearch, isActiveRun, isAnswered, normaliseChatResearch } from "../../utils/research";
+import { APP_READ_CONFIRMED } from "../../components/knowledge/AppActionCard";
 
 const BASE_PATH = "/knowledge";
 // After a research run finishes, the server posts the answer into the conversation. If it isn't
@@ -35,6 +36,10 @@ const fromServerMessage = (m) => ({
     // A task change waiting for confirmation (or already confirmed), and tasks the reply mentions.
     taskAction: m.taskAction && typeof m.taskAction === "object" && m.taskAction.id ? m.taskAction : null,
     taskRefs: Array.isArray(m.taskRefs) ? m.taskRefs.filter((t) => t && t._id) : [],
+    // Changes Wizz prepared in the person's connected apps (an email to send, a meeting to book), each with Confirm.
+    appActions: Array.isArray(m.appActions) ? m.appActions.filter((a) => a && typeof a === "object" && a.id).slice(0, 3) : [],
+    // Sales: changes Wizz made (Undo), actions it prepared (nothing runs until the tap) and links to Sales screens.
+    salesActions: Array.isArray(m.salesActions) ? m.salesActions.filter((a) => a && typeof a === "object" && (a.id || (a.type === "link" && a.to))).slice(0, 6) : [],
     // A document Wizz is making / made from the chat (Google Doc / Sheet, PDF, Word, Excel).
     document: m.document && typeof m.document === "object" && m.document.id ? m.document : null,
     // Voice questions only: the short version read aloud (the chat shows the full text).
@@ -333,6 +338,13 @@ const KnowledgeChatPage = () => {
         },
         [sending, loadingConversation, runChat]
     );
+
+    // A read on the person's own service was confirmed on its card: go on so Wizz answers with the result.
+    useEffect(() => {
+        const goOn = () => void send("Confirmed. Go on.");
+        window.addEventListener(APP_READ_CONFIRMED, goOn);
+        return () => window.removeEventListener(APP_READ_CONFIRMED, goOn);
+    }, [send]);
 
     const retry = useCallback(
         (message) => {

@@ -1020,3 +1020,15 @@ a.media-card:hover {
 .kb-tree__plus:focus-visible {
     opacity: 1;
 }
+
+/* A change Wizz prepared in a connected app (Gmail, Calendar…). */
+.app-card__lines {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: var(--mantine-font-size-sm);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}

@@ -8,6 +8,7 @@ import LoginPage from "./pages/LoginPage";
 import NoAccessPage from "./pages/NoAccessPage";
 import ConnectionErrorPage from "./pages/ConnectionErrorPage";
 import ProfilePage from "./pages/ProfilePage";
+import ConnectionsPage from "./pages/ConnectionsPage";
 import NotFoundPage from "./pages/NotFoundPage";
 
 /** Gate for every signed-in screen. */
@@ -50,6 +51,7 @@ const AppRoutes = () => {
                     <Route key={key} path={routePath} element={<Component />} />
                 ))}
                 <Route path="profile" element={<ProfilePage />} />
+                <Route path="connections" element={<ConnectionsPage />} />
                 <Route path="*" element={<NotFoundPage />} />
             </Route>
         </Routes>

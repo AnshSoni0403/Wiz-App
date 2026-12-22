@@ -18,6 +18,8 @@ import { branchName } from "../../utils/format";
 import { safeHref } from "../../utils/markdown";
 import { friendlyMessage, isRetryable } from "../../utils/errors";
 import TaskActionCard, { TaskRefs } from "./TaskActionCard";
+import AppActionCard from "./AppActionCard";
+import { AskSalesCard } from "../sales/SalesCards";
 import DocumentCard from "./DocumentCard";
 
 const MEDIA_ICONS = { video: IconVideo, image: IconPhoto, document: IconFile };
@@ -134,6 +136,12 @@ export const AssistantMessage = ({ message, branches, children = null }) => (
             {message.text ? <Markdown text={message.text} /> : null}
             {children}
             {message.taskAction ? <TaskActionCard action={message.taskAction} /> : null}
+            {(message.appActions || []).map((a) => (
+                <AppActionCard key={a.id} action={a} />
+            ))}
+            {(message.salesActions || []).map((a) => (
+                <AskSalesCard key={a.id || a.to} card={a} />
+            ))}
             {message.document ? <DocumentCard document={message.document} /> : null}
             <TaskRefs refs={message.taskRefs} />
             <MediaCards media={message.media} />

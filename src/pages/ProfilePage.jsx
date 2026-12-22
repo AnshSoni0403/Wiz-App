@@ -1,4 +1,5 @@
 import { Avatar, Badge, Group, Paper, Stack, Text } from "@mantine/core";
+import { Link } from "react-router-dom";
 import TopBar from "../components/TopBar";
 import Icon from "../components/Icon";
 import SettingsRow from "../components/profile/SettingsRow";
@@ -93,6 +94,7 @@ const ProfilePage = () => {
                 </Section>
 
                 <Section title="Connections & devices">
+                    <SettingsRow icon="link" label="Google & other apps" description="Calendar + Meet, Gmail and Drive: let Wizz use your own accounts." component={Link} to="/connections" />
                     <TelegramLinkCard />
                     <WhatsappLinkCard />
                     {canUseTasks(wizz) ? <PushNotificationsCard /> : null}

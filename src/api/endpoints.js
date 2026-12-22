@@ -32,6 +32,17 @@ export const ENDPOINTS = {
         TASK_ACTION_CONFIRM: (aid) => `${V1}/wizz/tasks/actions/${id(aid)}/confirm`,
         TASK_ACTION_CANCEL: (aid) => `${V1}/wizz/tasks/actions/${id(aid)}/cancel`,
     },
+    // Wizz → Connections: each person's own Google (Calendar + Meet, Gmail, Drive) and other services.
+    CONNECTIONS: {
+        MINE: `${V1}/wizz/connections`,
+        CONNECT: (key) => `${V1}/wizz/connections/${id(key)}/connect`,
+        ONE: (key) => `${V1}/wizz/connections/${id(key)}`,
+        TOOLS: (key) => `${V1}/wizz/connections/${id(key)}/tools`,
+        OWN: `${V1}/wizz/connections/own`,
+        OWN_ONE: (key) => `${V1}/wizz/connections/own/${id(key)}`,
+        ACTION_CONFIRM: (aid) => `${V1}/wizz/connections/actions/${id(aid)}/confirm`,
+        ACTION_CANCEL: (aid) => `${V1}/wizz/connections/actions/${id(aid)}/cancel`,
+    },
     TASKS: {
         LIST: `${V1}/tasks`,
         ACCESS: `${V1}/tasks/access`,

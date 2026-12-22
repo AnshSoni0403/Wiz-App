@@ -10,15 +10,17 @@
  *
  * campaignId: the campaign the chat was opened from ("this campaign" then means it), or "" for any campaign.
  */
-import { ActionIcon, Alert, Avatar, Badge, Button, Card, Group, Skeleton, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core";
-import { IconAlertTriangle, IconArrowBackUp, IconArrowUpRight, IconEdit, IconHandClick, IconPencil } from "@tabler/icons-react";
+import { ActionIcon, Alert, Avatar, Button, Group, Skeleton, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core";
+import { IconAlertTriangle, IconArrowUpRight, IconEdit, IconHandClick } from "@tabler/icons-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import * as api from "../../api/sales.api";
+import { cancelConnectionAction, confirmConnectionAction } from "../../api/connections.api";
 import markUrl from "../../assets/images/marwiz-mark.png";
 import Markdown from "../../components/Markdown";
 import TopBar from "../../components/TopBar";
 import Composer from "../../components/knowledge/Composer";
+import { ActionCard, ChangeCard, appPathOf } from "../../components/sales/SalesCards";
 import { friendlyMessage, toApiError } from "../../utils/errors";
 import "../../styles/chat.css";
 import "../../styles/sales.css";
@@ -34,140 +36,11 @@ const timeOf = (at) => {
     return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 };
 
-/** A chat link ("/wizz/sales?campaign=<id>", "/wizz/sales/email?campaign=<id>&…") → the app's own screen. */
-const appPathOf = (to) => {
-    if (typeof to !== "string" || !to.startsWith("/wizz/")) return "/sales";
-    const q = to.indexOf("?");
-    const campaign = q >= 0 ? new URLSearchParams(to.slice(q + 1)).get("campaign") : "";
-    return /^[a-f\d]{24}$/i.test(campaign || "") ? `/sales/${campaign}` : "/sales";
-};
-
 const WizzAvatar = () => (
     <Avatar src={markUrl} size={26} radius="xl" className="msg__avatar" alt="" aria-hidden="true">
         W
     </Avatar>
 );
-
-const CARD_STATE = {
-    done: { label: "Done", color: "teal" },
-    failed: { label: "Failed", color: "red" },
-    cancelled: { label: "Cancelled", color: "gray" },
-    expired: { label: "Expired: ask again", color: "gray" },
-    undone: { label: "Undone", color: "gray" },
-    running: { label: "Working…", color: "blue" },
-    pending: { label: "Needs your tap", color: "orange" },
-};
-
-/** A change Wizz made: what changed (old → new) and Undo while it can still be undone. */
-function ChangeCard({ card, busy, onUndo }) {
-    const state = card.state === "done" ? { label: "Saved", color: "teal" } : CARD_STATE[card.state] || CARD_STATE.expired;
-    return (
-        <Card className={`task-card sales-card${card.state === "undone" ? " sales-card--muted" : ""}`} padding="sm" role="group" aria-label={card.title}>
-            <Group gap="xs" wrap="nowrap" mb={6}>
-                <ThemeIcon variant="light" color="gold" radius="md" size={26}>
-                    <IconPencil size={15} stroke={1.75} />
-                </ThemeIcon>
-                <Text fw={600} size="sm" style={{ flex: 1 }}>
-                    {card.title}
-                </Text>
-                <Badge color={state.color} variant="light">
-                    {state.label}
-                </Badge>
-            </Group>
-            {card.items?.length ? (
-                <ul className="sales-card__items">
-                    {card.items.map((item, n) => (
-                        <li key={`${item.label}-${n}`}>
-                            <Text size="xs" c="dimmed">
-                                {item.label}
-                            </Text>
-                            {item.from || item.to ? (
-                                <Text size="sm">
-                                    {item.from ? (
-                                        <>
-                                            <span className="sales-card__old">{item.from}</span> →{" "}
-                                        </>
-                                    ) : null}
-                                    <strong>{item.to}</strong>
-                                </Text>
-                            ) : null}
-                        </li>
-                    ))}
-                </ul>
-            ) : null}
-            {card.message && /^Undo failed/.test(card.message) ? (
-                <Text size="xs" c="red" mt={6}>
-                    {card.message}
-                </Text>
-            ) : null}
-            {card.canUndo ? (
-                <Group justify="flex-end" mt={8}>
-                    <Button size="compact-sm" variant="light" color="gray" leftSection={<IconArrowBackUp size={15} />} loading={busy} onClick={() => onUndo(card)}>
-                        Undo
-                    </Button>
-                </Group>
-            ) : null}
-        </Card>
-    );
-}
-
-/** Something Wizz only prepared: nothing happens until the person taps its button. */
-function ActionCard({ card, busy, onConfirm, onCancel, onOpen }) {
-    const pending = card.state === "pending";
-    const state = CARD_STATE[card.state] || { label: card.message || card.state, color: "gray" };
-    return (
-        <Card className={`task-card sales-card${pending ? " task-card--pending" : ""}${card.danger ? " sales-card--danger" : ""}`} padding="sm" role="group" aria-label={card.title}>
-            <Group gap="xs" wrap="nowrap" mb={6}>
-                <ThemeIcon variant="light" color={card.danger ? "red" : "gold"} radius="md" size={26}>
-                    {card.danger ? <IconAlertTriangle size={15} stroke={1.75} /> : <IconHandClick size={15} stroke={1.75} />}
-                </ThemeIcon>
-                <Text fw={600} size="sm" style={{ flex: 1 }}>
-                    {card.title}
-                </Text>
-                <Badge color={state.color} variant="light">
-                    {state.label}
-                </Badge>
-            </Group>
-            {card.lines?.length ? (
-                <ul className="sales-card__lines">
-                    {card.lines.map((line, n) => (
-                        <li key={n}>{line}</li>
-                    ))}
-                </ul>
-            ) : null}
-            {pending ? (
-                <>
-                    <Text size="xs" c="dimmed" mt={6}>
-                        Nothing happens until you tap it.
-                    </Text>
-                    <Group justify="flex-end" gap="xs" mt={8}>
-                        <Button size="compact-sm" variant="subtle" color="gray" onClick={() => onCancel(card)} disabled={busy}>
-                            Cancel
-                        </Button>
-                        <Button size="compact-sm" color={card.danger ? "red" : undefined} loading={busy} onClick={() => onConfirm(card)}>
-                            {card.confirmLabel || "Confirm"}
-                        </Button>
-                    </Group>
-                </>
-            ) : (
-                <>
-                    {card.message && !["done", "cancelled", "expired"].includes(card.state) ? (
-                        <Text size="xs" c={card.state === "failed" ? "red" : "dimmed"} mt={6}>
-                            {card.message}
-                        </Text>
-                    ) : null}
-                    {card.link ? (
-                        <Group justify="flex-end" mt={8}>
-                            <Button size="compact-sm" variant="light" rightSection={<IconArrowUpRight size={15} />} onClick={() => onOpen(card.link.to)}>
-                                {card.link.label}
-                            </Button>
-                        </Group>
-                    ) : null}
-                </>
-            )}
-        </Card>
-    );
-}
 
 function Message({ m, busyCard, onUndo, onConfirm, onCancel, onOpen }) {
     if (m.role === "user") {
@@ -194,7 +67,7 @@ function Message({ m, busyCard, onUndo, onConfirm, onCancel, onOpen }) {
                         <Button key={`l${n}`} variant="light" size="compact-sm" className="sales-link" rightSection={<IconArrowUpRight size={15} />} onClick={() => onOpen(c.to)}>
                             {c.label}
                         </Button>
-                    ) : c.kind === "action" ? (
+                    ) : c.kind === "action" || c.kind === "app" ? (
                         <ActionCard key={c.id} card={c} busy={busyCard === c.id} onConfirm={onConfirm} onCancel={onCancel} onOpen={onOpen} />
                     ) : (
                         <ChangeCard key={c.id} card={c} busy={busyCard === c.id} onUndo={onUndo} />
@@ -302,19 +175,24 @@ export default function SalesChat({ campaignId = "" }) {
         if (busyCard) return;
         setBusyCard(card.id);
         setError("");
+        let goOn = false;
         try {
             const data = await fn(card.id);
             if (data?.card) replaceCard(data.card);
             if (data?.ok === false && data.message) setError(data.message);
+            // A read the person confirmed (their own service): the chat goes on so Wizz answers with the result.
+            goOn = Boolean(data?.card?.read && data.card.state === "done");
         } catch (err) {
             setError(friendlyMessage(err));
             void load();
         } finally {
             setBusyCard("");
         }
+        if (goOn) void send("Confirmed. Go on.");
     };
-    const onConfirm = (card) => cardCall(card, api.confirmSalesChatAction);
-    const onCancel = (card) => cardCall(card, api.cancelSalesChatAction);
+    // Connected-app cards (Gmail, Calendar) are confirmed through Connections; the rest through the Sales chat.
+    const onConfirm = (card) => cardCall(card, card.kind === "app" ? confirmConnectionAction : api.confirmSalesChatAction);
+    const onCancel = (card) => cardCall(card, card.kind === "app" ? cancelConnectionAction : api.cancelSalesChatAction);
     const onUndo = (card) => cardCall(card, api.undoSalesChatChange);
     const onOpen = (to) => navigate(appPathOf(to));
 
