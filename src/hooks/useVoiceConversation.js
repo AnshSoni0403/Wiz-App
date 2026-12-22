@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import config from "../config";
 import { isIphone, isNativeIosApp, isStandalone } from "../pwa/installPrompt";
 import { askForMic, holdMic, releaseHeldMic } from "../utils/micHold";
+import { hasNativeSpeech, NativeSpeechRecognition } from "../utils/nativeSpeech";
 import { voiceFiller } from "../utils/voiceFiller";
 
 /*
@@ -24,7 +25,9 @@ const CUE_REPEAT_MS = 14000; // one reassurance after that
 const IPHONE_SPEAK_DELAY_MS = 250; // lets iPhone switch its audio from the mic back to the speaker
 const SPEAK_START_MS = 4000; // an utterance that hasn't started by then was dropped
 
-const getRecognition = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
+// The iOS app package has its own recogniser (utils/nativeSpeech.js): Apple blocks the browser one inside apps.
+const getRecognition = () =>
+    hasNativeSpeech() ? NativeSpeechRecognition : window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
 /*
  * The speech recogniser is the only thing that opens the microphone. It asks for permission itself (once; the browser
@@ -107,9 +110,8 @@ const unlockSpeech = () => {
     const synth = window.speechSynthesis;
     const Utterance = window.SpeechSynthesisUtterance;
     if (!synth || !Utterance) return;
-    const silent = new Utterance("."); // iOS can skip a blank utterance, and then nothing is unlocked
-    silent.volume = 0;
-    synth.speak(silent);
+    // Not volume 0: phones can keep that volume for the utterances after it, and Wizz's voice goes silent.
+    synth.speak(new Utterance(" "));
     speechUnlocked = true;
 };
 
@@ -254,7 +256,7 @@ export default function useVoiceConversation({ onSend, onDraft }) {
             utterance.onend = end;
             utterance.onerror = end;
             s.utterance = utterance;
-            synth.resume();
+            if (synth.paused) synth.resume(); // only when paused: calling it otherwise can stall speech on Android
             synth.speak(utterance);
             s.speakTimer = window.setTimeout(() => {
                 if (!synth.speaking) end(); // never started: don't leave the orb stuck on "speaking"
@@ -336,7 +338,16 @@ export default function useVoiceConversation({ onSend, onDraft }) {
         rec.onerror = (event) => {
             if (!current()) return;
             const draft = heard(s);
-            if (s.iphone && event.error === "not-allowed") {
+            if (isNativeIosApp() && ["not-allowed", "service-not-allowed"].includes(event.error)) {
+                // In the app, a popup in the page can't give the mic back: only iPhone Settings can.
+                // service-not-allowed here means an app build without the native speech bridge.
+                finish(
+                    event.error === "not-allowed" || hasNativeSpeech()
+                        ? iphoneMicSteps()
+                        : "Voice needs the latest version of the Wizz app. Update Wizz, or type your message.",
+                    draft
+                );
+            } else if (s.iphone && event.error === "not-allowed") {
                 s.micOpened = false; // permission is gone: nothing to hold
                 const again = reallowedRef.current;
                 finish(
