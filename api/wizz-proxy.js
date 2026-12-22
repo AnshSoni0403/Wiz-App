@@ -21,6 +21,7 @@ const researchRunPath = /^\/api\/v1\/wizz\/research\/runs\/[a-f\d]{24}$/;
 // Task Agent and notification inbox (marwizvision-v2-server/docs/task-agent-api.md): exactly the
 // routes the PWA calls, each with its methods. The backend checks who may see or change each task.
 const ID = "[a-f\\d]{24}";
+const SERVICE = "(?!(?:own|services|actions|blocked|callback)(?:/|$))[a-z0-9][a-z0-9-]{0,59}";
 const route = (methods, pattern) => ({ methods, re: new RegExp(`^/api/v1/${pattern}$`) });
 const taskRoutes = [
     route(["GET", "POST"], "tasks"),
@@ -60,6 +61,15 @@ const taskRoutes = [
     route(["POST"], "wizz/sales/assistant/messages"),
     route(["POST"], `wizz/sales/assistant/actions/${ID}/(confirm|cancel)`),
     route(["POST"], `wizz/sales/assistant/changes/${ID}/undo`),
+    // Connections: the member's own Google and other services, and the Confirm / Cancel of a change Wizz prepared. The
+    // owner's service settings are not here (Admin only). The sign-in callback goes straight to the backend.
+    route(["GET"], "wizz/connections"),
+    route(["POST"], "wizz/connections/own"),
+    route(["PUT", "DELETE"], `wizz/connections/own/${SERVICE}`),
+    route(["POST"], `wizz/connections/actions/${ID}/(confirm|cancel)`),
+    route(["POST"], `wizz/connections/${SERVICE}/connect`),
+    route(["GET"], `wizz/connections/${SERVICE}/tools`),
+    route(["DELETE"], `wizz/connections/${SERVICE}`),
 ];
 // Evidence downloads are files (images, PDFs, ...), not JSON.
 const taskAttachmentPath = new RegExp(`^/api/v1/tasks/${ID}/attachments/${ID}$`);
@@ -110,6 +120,8 @@ async function handler(request) {
         return new Response(null, { status: 403 });
     }
     if (browserOrigin) headers.set("origin", origin.origin);
+    // Where a service's sign-in page brings the browser back to (the backend accepts only the app's known address).
+    headers.set("x-wizz-app-origin", new URL(request.url).origin);
 
     try {
         const upstream = await fetch(new URL(pathname + search, origin), {
