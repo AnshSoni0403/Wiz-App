@@ -95,9 +95,12 @@ const Composer = forwardRef(({ onSend, disabled = false, busy = false, voiceCont
                         {tools}
                     </div>
                     {/* ChatGPT-style: the voice orb sits where Send is while the box is empty; typing brings Send back. */}
-                    {voiceControl && !trimmed && !busy ? (
-                        voiceControl
-                    ) : (
+                    {/* Always mounted, only hidden: unmounting it ends the voice conversation, and Send turns into the
+                        busy spinner the moment a voice question is sent, which cut off Wizz's spoken answer. */}
+                    {voiceControl ? (
+                        <span style={{ display: !trimmed && !busy ? "contents" : "none" }}>{voiceControl}</span>
+                    ) : null}
+                    {voiceControl && !trimmed && !busy ? null : (
                     <Tooltip label={busy ? "Wizz is replying" : "Send"} disabled={!canSend && !busy}>
                         <ActionIcon
                             type="submit"
